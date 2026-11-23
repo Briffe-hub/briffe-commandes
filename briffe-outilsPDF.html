@@ -415,6 +415,9 @@ async function importImage() {
   const id = type + "_" + Date.now();
   setLibStatus("Enregistrement…");
   try {
+    // image enregistrée en PNG si ce n'est pas un vrai PNG / JPEG (WebP, HEIC, extension trompeuse…)
+    const by = dataUrlToBytes(impDataUrl), okFmt = (by[0] === 0x89 && by[1] === 0x50 && /^data:image\/png/.test(impDataUrl)) || (by[0] === 0xFF && by[1] === 0xD8 && /^data:image\/jpe?g/.test(impDataUrl));
+    if (!okFmt) impDataUrl = await imgToPngDataUrl(impDataUrl);
     await saveImage({ id, name, type, dataUrl: impDataUrl });
     setLibStatus("« " + name + " » ajouté.", "ok");
     impDataUrl = null;
@@ -509,6 +512,7 @@ async function zoom(d) { scale = Math.min(3, Math.max(0.5, scale + d * 0.2)); aw
 /* ---------------- Placements (overlays) ---------------- */
 function addPlacement(imgId) {
   const rec = LIB[imgId]; if (!rec) return;
+  if (!pdfBytes) { setSignStatus("Ouvre d'abord un PDF.", "err"); return; }
   const img = new Image();
   img.onload = () => {
     const aspect = img.naturalHeight / img.naturalWidth; // h/w px
@@ -520,6 +524,7 @@ function addPlacement(imgId) {
     drawPlacements();
     showTab('signer');
   };
+  img.onerror = () => setSignStatus("« " + rec.name + " » ne peut pas être affiché (image illisible) : réimporte-le en PNG ou JPEG dans la Bibliothèque.", "err");
   img.src = rec.dataUrl;
 }
 
@@ -603,6 +608,27 @@ function startDrag(ev, p, el, mode) {
 /* ---------------- Génération finale (pdf-lib) ---------------- */
 function setSignStatus(t, c) { const e = document.getElementById("sign-status"); e.textContent = t || ""; e.className = "status" + (c ? " " + c : ""); }
 
+// Intègre une image dans un PDF quel que soit son format réel : PNG / JPEG reconnus aux premiers octets
+// (pas à l'en-tête data:, parfois faux), sinon ou en cas d'échec (WebP, HEIC converti, PNG entrelacé…)
+// l'image est redessinée en PNG via un canvas.
+function imgToPngDataUrl(dataUrl) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); res(c.toDataURL("image/png")); };
+    im.onerror = () => rej(new Error("image illisible"));
+    im.src = dataUrl;
+  });
+}
+async function embedAny(doc, dataUrl) {
+  const bytes = dataUrlToBytes(dataUrl);
+  const isPng = bytes[0] === 0x89 && bytes[1] === 0x50, isJpg = bytes[0] === 0xFF && bytes[1] === 0xD8;
+  try {
+    if (isPng) return await doc.embedPng(bytes);
+    if (isJpg) return await doc.embedJpg(bytes);
+  } catch (e) { console.warn("embed direct impossible, conversion PNG :", e.message); }
+  return await doc.embedPng(dataUrlToBytes(await imgToPngDataUrl(dataUrl)));
+}
+
 // Construit le PDF signé et renvoie les octets (Uint8Array). Isolé pour être testable.
 async function buildSignedPdf() {
   const outDoc = await PDFDocument.load(pdfBytes.slice(0));
@@ -614,9 +640,9 @@ async function buildSignedPdf() {
 
   async function embed(rec, key) {
     if (embedCache[key]) return embedCache[key];
-    const bytes = dataUrlToBytes(rec.dataUrl);
-    const img = /^data:image\/png/.test(rec.dataUrl)
-      ? await outDoc.embedPng(bytes) : await outDoc.embedJpg(bytes);
+    let img;
+    try { img = await embedAny(outDoc, rec.dataUrl); }
+    catch (e) { throw new Error("« " + (rec.name || key) + " » n'a pas pu être intégré au PDF (" + e.message + ") : réimporte-le en PNG ou JPEG dans la Bibliothèque."); }
     embedCache[key] = img; return img;
   }
 
@@ -850,8 +876,7 @@ async function buildAssembledPdf() {
       copied.setRotation(degrees((base + pg.rot) % 360));
       out.addPage(copied);
     } else {
-      const bytes = dataUrlToBytes(src.dataUrl);
-      const img = /^data:image\/png/.test(src.dataUrl) ? await out.embedPng(bytes) : await out.embedJpg(bytes);
+      const img = await embedAny(out, src.dataUrl);
       const landscape = img.width > img.height;
       const pw = landscape ? A4H : A4W;
       const ph = landscape ? A4W : A4H;
