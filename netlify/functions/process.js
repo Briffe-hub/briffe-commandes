@@ -392,6 +392,8 @@ async function handleAppBon(googleToken, body){
     const presta   = livraison.prestaName || livraison.type_prestation || "";
     const service  = parseInt(livraison.service, 10) || 0;
     const heureEvFin = normHM(livraison.heure_evenement_fin);
+    // BL à plusieurs temps : rang du temps (1/3, 2/3…) — un bon et une entrée agenda par temps
+    const slot = parseInt(livraison._slot, 10) || 0, slotN = parseInt(livraison._slotN, 10) || 0;
     const svcHours = (heureEv && heureEvFin && heureEvFin !== heureEv) ? (heureEv + " - " + heureEvFin) : (heureEv || "à préciser");
 
     const safe = s => (s || "").toString().replace(/[\\/:*?"<>|]+/g, "-").trim();
@@ -424,6 +426,7 @@ async function handleAppBon(googleToken, body){
     const description = [
       service > 0 ? "🔔 SERVICE : " + service + " personne" + (service > 1 ? "s" : "") + " — " + svcHours : "",
       "N° BL : " + (numero_commande || "—"),
+      slotN > 1 ? "Temps : " + slot + "/" + slotN + " du BL" : "",
       "Client : " + (client || "—"),
       "Prestation : " + presta,
       "Nombre de personnes : " + nb,
@@ -477,7 +480,7 @@ async function handleAppBon(googleToken, body){
     } catch(e) { console.warn("GreenLoop ingest échec:", e.message); }
 
     // 4. Journal statistiques (best-effort, dédoublonné sur le n° de commande)
-    try { await writeStat({ dev: numero_commande || "", client: client || "", prestation: presta || "", pax: Number(nb) || 0, date: dateEv || "", lieu: lieu || "", ts: new Date().toISOString() }); } catch(e) { console.warn("writeStat:", e.message); }
+    try { await writeStat({ dev: (numero_commande || "") + (slotN > 1 && numero_commande ? "#" + slot : ""), client: client || "", prestation: presta || "", pax: Number(nb) || 0, date: dateEv || "", lieu: lieu || "", ts: new Date().toISOString() }); } catch(e) { console.warn("writeStat:", e.message); }
 
     return { statusCode: 200, headers: cors(), body: JSON.stringify({
       ok: true,

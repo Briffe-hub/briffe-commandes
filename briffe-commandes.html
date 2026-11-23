@@ -514,22 +514,27 @@ function sortBlParts(parts){
   return parts.slice().sort(function(a,b){ var x=blSortKey(blNumFromFilename(a.filename)), y=blSortKey(blNumFromFilename(b.filename)); return x[0]-y[0]||x[1]-y[1]; });
 }
 
-// Lit UN bon de livraison (le PDF lui-même) et renvoie la livraison qu'il décrit.
-// Le corps du mail ne sert que de contexte pour un champ absent du BL. Un BL = une livraison = un bon.
+// Lit UN bon de livraison (le PDF ENTIER, toutes pages) et renvoie { ...champs communs, temps:[...] } :
+// une entrée par prestation / temps inscrit sur le BL (accueil café 8:30, déjeuner 12:00…) ; chaque temps
+// donnera son propre bon de préparation et sa propre entrée agenda. Le corps du mail ne sert que de contexte.
 async function extractFromBl(pdfB64, filename, body, subject){
   var fileNum=blNumFromFilename(filename);
   var prompt="Le PDF joint est UN SEUL bon de livraison (BL) de La Consignerie"+(fileNum?(", numéro « "+fileNum+" » d'après le nom du fichier"):"")+". "
-    +"Extrais UNIQUEMENT la livraison décrite par CE BL. Un même mail peut contenir plusieurs BL (même numéro de base décliné en -0, -1, -2… pour des lieux ou des horaires différents) : "
+    +"Lis-le INTÉGRALEMENT (toutes les pages, toutes les lignes) et extrais UNIQUEMENT la livraison décrite par CE BL. Un même mail peut contenir plusieurs BL (même numéro de base décliné en -0, -1, -2… pour des lieux ou des horaires différents) : "
     +"ne reprends JAMAIS une information qui concerne un autre BL. Le corps du mail ci-dessous sert seulement à compléter un champ absent du PDF, et seulement si l'information se rapporte sans ambiguïté à CE BL (même numéro ou même lieu et même date).\n\n"
-    +"Champs : numero_bl = le numéro du BL tel qu'imprimé sur le PDF, suffixe compris et conservé tel quel même s'il vaut 0 (ex. 123456-0) ; vide s'il n'est pas imprimé. "
+    +"UN BL PEUT PORTER PLUSIEURS PRESTATIONS ET/OU PLUSIEURS TEMPS (ex. accueil café à 08:30, pause à 10:30, déjeuner à 12:00, ou deux produits différents). "
+    +"Renvoie dans \"temps\" UNE entrée PAR PRESTATION commandée (chaque produit / formule de restauration, avec son horaire et son nombre de personnes), dans l'ordre chronologique. "
+    +"Ne crée PAS d'entrée pour la vaisselle, le matériel, la livraison, les frais ou le service : le personnel de service se reporte dans le champ service de la prestation concernée (ex. « service - 1 » -> 1 ; 0 sinon). "
+    +"Si le BL ne comporte qu'une prestation, \"temps\" contient une seule entrée. N'invente aucun horaire : laisse vide ce qui n'est pas indiqué.\n\n"
+    +"Champs communs : numero_bl = le numéro du BL tel qu'imprimé sur le PDF, suffixe compris et conservé tel quel même s'il vaut 0 (ex. 123456-0) ; vide s'il n'est pas imprimé. "
     +"numero_commande = le n° de devis DEV-XXXXX s'il apparaît, sinon vide. client = UNIVERSITE DE LILLE=UnivLille, EURATECHNOLOGIES/EURATECH=EuraTech, SCIENCES PO=SciencePo, CARSAT=Carsat, CCI=CCI, sinon Inconnu. "
-    +"date_evenement (JJ/MM/AAAA), heure_mise_en_place (HH:MM, heure de début), heure_evenement (HH:MM, début ; pour une plage « HH:MM - HH:MM » prends le début), heure_evenement_fin (HH:MM si plage, sinon vide), "
-    +"type_prestation (nom exact du produit en minuscules sans accents), nombre_personnes (ignorer la vaisselle), lieu (adresse de livraison de CE BL), salle, contact (nom - tel), "
-    +"service (nombre de personnes en service si une ligne « service » figure, ex. « service - 1 » -> 1 ; 0 sinon).\n\n"
+    +"date_evenement (JJ/MM/AAAA), lieu (adresse de livraison de CE BL), salle, contact (nom - tel).\n"
+    +"Champs de chaque temps : type_prestation (nom exact du produit en minuscules sans accents), nombre_personnes (ignorer la vaisselle), heure_mise_en_place (HH:MM, heure de livraison / installation de CE temps), "
+    +"heure_evenement (HH:MM, début ; pour une plage « HH:MM - HH:MM » prends le début), heure_evenement_fin (HH:MM si plage, sinon vide), service (nombre), date_evenement (seulement si différente de la date commune, sinon vide).\n\n"
     +"Sujet du mail : "+subject+"\n\nCorps du mail (contexte) :\n"+(body||"").slice(0,12000)+"\n\n"
-    +"Réponds UNIQUEMENT en JSON valide sans markdown :\n{\"numero_bl\":\"123456-0\",\"numero_commande\":\"\",\"client\":\"EuraTech\",\"date_evenement\":\"JJ/MM/AAAA\",\"heure_mise_en_place\":\"08:00\",\"heure_evenement\":\"12:00\",\"heure_evenement_fin\":\"\",\"type_prestation\":\"petit dejeuner simple\",\"nombre_personnes\":25,\"lieu\":\"adresse\",\"salle\":\"\",\"contact\":\"nom - tel\",\"service\":0}";
+    +"Réponds UNIQUEMENT en JSON valide sans markdown :\n{\"numero_bl\":\"123456-0\",\"numero_commande\":\"\",\"client\":\"EuraTech\",\"date_evenement\":\"JJ/MM/AAAA\",\"lieu\":\"adresse\",\"salle\":\"\",\"contact\":\"nom - tel\",\"temps\":[{\"type_prestation\":\"accueil cafe\",\"nombre_personnes\":25,\"heure_mise_en_place\":\"08:00\",\"heure_evenement\":\"08:30\",\"heure_evenement_fin\":\"\",\"service\":0,\"date_evenement\":\"\"},{\"type_prestation\":\"dejeuner buffet\",\"nombre_personnes\":25,\"heure_mise_en_place\":\"11:30\",\"heure_evenement\":\"12:00\",\"heure_evenement_fin\":\"13:30\",\"service\":1,\"date_evenement\":\"\"}]}";
   var resp=await fetch("/api/claude",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-    model:"claude-sonnet-4-5", max_tokens:1500,
+    model:"claude-sonnet-4-5", max_tokens:3000,
     messages:[{role:"user",content:[
       {type:"document",source:{type:"base64",media_type:"application/pdf",data:pdfB64}},
       {type:"text",text:prompt}
@@ -539,8 +544,18 @@ async function extractFromBl(pdfB64, filename, body, subject){
   if(data&&data.error) throw new Error("lecture du BL "+(fileNum||filename)+" : "+(data.error.message||data.error));
   var text=((data.content||[]).find(function(b){return b.type==="text";})||{}).text||"";
   var j; try{ j=JSON.parse(text.replace(/```json|```/g,"").trim()); }catch(e){ throw new Error("lecture du BL "+(fileNum||filename)+" : réponse illisible"); }
-  if(j&&Array.isArray(j.livraisons)&&j.livraisons.length) j=Object.assign({},j,j.livraisons[0]); // tolère un format imbriqué
   return j||{};
+}
+// Découpe le résultat d'un BL en livraisons : une par temps (champs communs + champs du temps).
+// _slot / _slotN repèrent le temps (1/3, 2/3…) quand le BL en compte plusieurs.
+function blTemps(ex){
+  ex=ex||{};
+  var common={}; ["numero_bl","numero_commande","client","date_evenement","lieu","salle","contact"].forEach(function(k){ if(ex[k]!=null) common[k]=ex[k]; });
+  var list=Array.isArray(ex.temps)&&ex.temps.length?ex.temps:(Array.isArray(ex.livraisons)&&ex.livraisons.length?ex.livraisons:[ex]);
+  var out=list.map(function(t){ var l=Object.assign({},common); Object.keys(t||{}).forEach(function(k){ if(k!=="temps"&&k!=="livraisons"&&t[k]!==""&&t[k]!=null) l[k]=t[k]; }); return l; });
+  out.sort(function(a,b){ var x=(a.date_evenement||"").split("/").reverse().join("")+(normHM(a.heure_evenement||a.heure_mise_en_place)||"99:99"), y=(b.date_evenement||"").split("/").reverse().join("")+(normHM(b.heure_evenement||b.heure_mise_en_place)||"99:99"); return x<y?-1:x>y?1:0; });
+  if(out.length>1) out.forEach(function(l,i){ l._slot=i+1; l._slotN=out.length; });
+  return out;
 }
 // Numéro retenu pour un BL : le nom du fichier fait foi (règle : ne jamais inventer), le numéro imprimé
 // sert de repli et de contrôle. Renvoie { num, warn }.
@@ -552,6 +567,7 @@ function resolveBlNum(fileNum, pdfNum){
   return { num:"", warn:"Numéro de BL introuvable (ni dans le nom du fichier, ni sur le PDF)." };
 }
 
+var BL_CLIENT={};
 async function processEmail(msg) {
   if (isModification(msg)) { return processModification(msg); }
   var id = msg.id;
@@ -561,7 +577,7 @@ async function processEmail(msg) {
     var body = getPlainBody(msg.payload);
     var subject = getHeader(msg,"subject");
     var pdfParts = sortBlParts(findPdfParts(msg.payload&&msg.payload.parts));
-    var sheetResults=[], sheetErrors=[], processedLivs=[], resolvedClients=[];
+    var sheetResults=[], sheetErrors=[], processedLivs=[], resolvedClients=[]; BL_CLIENT={};
     var items=[], extracted=null;
     if (pdfParts.length) {
       // UN BL = UNE livraison = UN bon : chaque PDF est lu pour lui-même (pas d'appariement par position).
@@ -571,15 +587,16 @@ async function processEmail(msg) {
           b64=await fetchAttachment(msg.id, part.body.attachmentId);
           var ex=await extractFromBl(b64, part.filename||"", body, subject);
           var r=resolveBlNum(fileNum, ex.numero_bl);
-          return { ok:true, part:part, b64:b64, num:r.num, warn:r.warn, client:ex.client||"", liv:ex };
+          return { ok:true, part:part, b64:b64, num:r.num, warn:r.warn, client:ex.client||"", livs:blTemps(ex) };
         }catch(e){ return { ok:false, part:part, b64:b64, num:fileNum, error:e.message }; }
       }));
       reads.forEach(function(r){
         if(r.warn) sheetErrors.push(r.warn);
         if(!r.ok){ sheetErrors.push((r.num||r.part.filename||"BL")+" : non traité ("+r.error+")"); return; }
-        items.push({ numero_commande:r.num, client:r.client, liv:r.liv, pdfPart:r.part, blB64:r.b64 });
+        if(r.livs.length>1) sheetErrors.push("BL "+(r.num||r.part.filename)+" : "+r.livs.length+" temps lus ("+r.livs.map(function(l){ return (l.type_prestation||"?")+" "+(normHM(l.heure_evenement||l.heure_mise_en_place)||"heure ?"); }).join(" · ")+") → un bon et une entrée agenda par temps.");
+        r.livs.forEach(function(l,k){ items.push({ numero_commande:r.num, client:r.client, liv:l, pdfPart:r.part, blB64:r.b64, firstOfBl:k===0 }); });
       });
-      var nums=items.map(function(it){return it.numero_commande;}).filter(Boolean);
+      var nums=items.filter(function(it){return it.firstOfBl;}).map(function(it){return it.numero_commande;}).filter(Boolean);
       nums.forEach(function(n,i){ if(nums.indexOf(n)!==i) sheetErrors.push("⚠ Deux pièces jointes portent le même n° de BL « "+n+" » — vérifie l'email."); });
       if (!items.length) throw new Error("Aucun BL n'a pu être lu : "+sheetErrors.join(" | "));
     } else {
@@ -601,9 +618,11 @@ async function processEmail(msg) {
       var addrLookup = null;
       if (liv.lieu){try{addrLookup=await lookupAddress(liv.lieu);}catch(e){ console.warn("lookupAddress:", e); }}
 
-      // Resolve client
+      // Resolve client (un BL à plusieurs temps : client déjà choisi pour ce BL, pas de seconde question)
       var resolvedClient = null;
-      if (addrLookup&&addrLookup.found&&addrLookup.data&&addrLookup.data.client) {
+      if (item.firstOfBl===false && pdfPart && BL_CLIENT[pdfPart.filename||""]) {
+        resolvedClient = BL_CLIENT[pdfPart.filename||""];
+      } else if (addrLookup&&addrLookup.found&&addrLookup.data&&addrLookup.data.client) {
         resolvedClient = addrLookup.data.client;
         console.log("Address known:", liv.lieu, "-> client:", resolvedClient);
       } else {
@@ -615,6 +634,7 @@ async function processEmail(msg) {
         });
       }
 
+      if (pdfPart) BL_CLIENT[pdfPart.filename||""] = resolvedClient;
       liv.numero_commande = dev;
       liv._blFile = pdfPart ? (pdfPart.filename||"") : "";
       liv.client = resolvedClient;
@@ -667,7 +687,7 @@ async function processEmail(msg) {
             bonPdfBase64:bonPdfB64,
             bonLink:result.bonLink,
             blLink:result.blLink,
-            blBase64:blBase64
+            blBase64:(item.firstOfBl===false)?null:blBase64
           });
         } else {
           sheetErrors.push((dev||sheetName)+": "+(result.error||"Erreur"));
@@ -681,8 +701,8 @@ async function processEmail(msg) {
     try { await archiveEmail(msg.id); } catch(e) { console.warn("Archive failed:", e); btNotify("Email non archivé (reste dans la boîte de réception) : "+e.message, "warn"); }
 
     var devSet=[]; processedLivs.forEach(function(l){ if(l.numero_commande&&devSet.indexOf(l.numero_commande)<0) devSet.push(l.numero_commande); });
-    if(pdfParts.length && items.length<pdfParts.length){
-      sheetErrors.push("⚠ "+pdfParts.length+" BL joints, "+items.length+" lu(s) — les autres sont à reprendre (voir ci-dessus).");
+    if(pdfParts.length && items.filter(function(it){return it.firstOfBl;}).length<pdfParts.length){
+      sheetErrors.push("⚠ "+pdfParts.length+" BL joints, "+items.filter(function(it){return it.firstOfBl;}).length+" lu(s) — les autres sont à reprendre (voir ci-dessus).");
     }
     var dataOut = {
       numero_commande: devSet.join(" · ") || (extracted&&extracted.numero_commande) || "",
@@ -1597,6 +1617,32 @@ function blNumMatches(text, num, exact){
   var re=new RegExp("(^|[^0-9A-Za-z-])"+e+(exact?"(?![0-9]|-[0-9])":"(?![0-9])"));
   return re.test(String(text||""));
 }
+// Toutes les entrées agenda qui portent EXACTEMENT ce n° de BL (un BL à plusieurs temps = plusieurs entrées).
+async function findAgendaAllByDev(dev){
+  try{
+    var CAL="logistique@briffe.me", timeMin=new Date(Date.now()-1000*60*60*24*150).toISOString();
+    dev=String(dev||"").trim(); if(!dev) return [];
+    var base=(dev.match(/\d{3,}/)||[dev])[0];
+    var data=await gFetch("https://www.googleapis.com/calendar/v3/calendars/"+encodeURIComponent(CAL)+"/events?q="+encodeURIComponent(base)+"&timeMin="+encodeURIComponent(timeMin)+"&singleEvents=true&maxResults=50");
+    return (data.items||[]).filter(function(e){ return blNumMatches((e.description||"")+" "+(e.summary||""), dev, true); }).map(function(ev){
+      var d=ev.description||""; function g(re){ var m=d.match(re); return m?m[1].trim():""; }
+      return { eventId:ev.id, htmlLink:ev.htmlLink||"", presta:g(/Prestation\s*:\s*(.+)/), ev:normHM(g(/Événement\s*:\s*([0-9:hH]+)/).replace("h",":")), mep:normHM(g(/Mise en place\s*:\s*([0-9:hH]+)/).replace("h",":")), slot:parseInt(g(/Temps\s*:\s*(\d+)/),10)||0 };
+    });
+  }catch(e){ console.warn("findAgendaAllByDev", e); return []; }
+}
+// Associe chaque temps relu à son entrée agenda : même prestation, sinon même heure, sinon même rang ;
+// une entrée n'est utilisée qu'une fois. Renvoie un tableau d'eventId (ou null = à créer).
+function matchTemps(livs, cands){
+  var used={}, out=livs.map(function(){ return null; });
+  function take(i,c){ if(c&&!used[c.eventId]){ used[c.eventId]=1; out[i]=c.eventId; return true; } return false; }
+  function pOf(l){ return normalize(l.prestaName||l.type_prestation||""); }
+  livs.forEach(function(l,i){ var p=pOf(l), h=normHM(l.heure_evenement||""); if(p&&h) take(i, cands.find(function(c){ return !used[c.eventId]&&c.presta&&normalize(c.presta)===p&&c.ev===h; })); });
+  livs.forEach(function(l,i){ if(out[i]) return; var p=pOf(l); if(p) take(i, cands.find(function(c){ return !used[c.eventId]&&c.presta&&normalize(c.presta)===p; })); });
+  livs.forEach(function(l,i){ if(out[i]) return; var h=normHM(l.heure_evenement||""); if(h) take(i, cands.find(function(c){ return !used[c.eventId]&&c.ev===h; })); });
+  livs.forEach(function(l,i){ if(out[i]) return; take(i, cands.find(function(c){ return !used[c.eventId]&&c.slot&&c.slot===(l._slot||1); })); });
+  if(livs.length===1&&cands.length===1&&!out[0]) take(0,cands[0]);
+  return out;
+}
 async function findAgendaByDev(dev, hint){
   try{
     var CAL="logistique@briffe.me";
@@ -1644,34 +1690,46 @@ async function processModificationBls(msg, body, subject, pdfParts, ex){
     catch(e){ errs.push((fileNum||part.filename||"BL")+" : non traité ("+e.message+")"); continue; }
     var r=resolveBlNum(fileNum, bl.numero_bl); if(r.warn) errs.push(r.warn);
     var num=r.num;
-    var orig=num?await findAgendaByDev(num):null, b=(orig&&orig.fields)||{};
+    var temps=blTemps(bl);
+    var cands=num?await findAgendaAllByDev(num):[];
+    var orig=(num&&temps.length===1)?await findAgendaByDev(num):null, b=(orig&&orig.fields)||{};
     var client=(bl.client&&bl.client!=="Inconnu"?bl.client:"")||(ex&&ex.client)||b.client||"Inconnu";
-    var liv={
-      type_prestation: bl.type_prestation||b.presta||"",
-      nombre_personnes: (bl.nombre_personnes!=null&&bl.nombre_personnes!==""?bl.nombre_personnes:b.pax),
-      date_evenement: bl.date_evenement||b.date||"",
-      heure_mise_en_place: bl.heure_mise_en_place||((b.mep||"").replace("h",":"))||"07:00",
-      heure_evenement: bl.heure_evenement||((b.ev||"").replace("h",":"))||"",
-      heure_evenement_fin: bl.heure_evenement_fin||"",
-      lieu: bl.lieu||b.lieu||"", salle: bl.salle||b.salle||"", contact: bl.contact||b.contact||"",
-      service: (bl.service!=null?bl.service:(b.service||0)),
-      numero_commande: num, _blFile: part.filename||""
-    };
-    normLivTimes(liv);
-    var found=cfg?findPrepPresta(cfg, client, liv.type_prestation):null;
-    if(found) liv.prestaName=found.presta.name;
-    var bonPdf=found?await bonPdfBase64Gen(found.client.name, found.presta, liv.nombre_personnes, liv, num):null;
-    if(!bonPdf){ errs.push((num||"?")+" : prestation non reconnue ("+client+" / "+liv.type_prestation+")"); viewLivs.push(liv); continue; }
-    var resp=await fetch("/api/process",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({googleToken:TOKEN, livraison:liv, numero_commande:num, client:found.client.name, blBase64:b64, bonPdfBase64:bonPdf, replaceEventId:(orig?orig.eventId:null), isModif:true})});
-    var result=await resp.json();
-    if(!result.ok){ errs.push((num||"?")+" : "+(result.error||"traitement refusé")); viewLivs.push(liv); continue; }
-    if(result.calOk===false) errs.push((num||"?")+" : "+(result.calError||"agenda non mis à jour"));
-    if(!orig) errs.push((num||"?")+" : aucune entrée agenda existante avec ce n° — une nouvelle a été créée.");
-    viewLivs.push(liv);
-    results.push({nb:liv.nombre_personnes, dev:num, liv:liv, sheetName:found.client.name+" · "+liv.type_prestation, bonPdfBase64:bonPdf, blBase64:b64, calEventLink:result.calEventLink, pdfFileId:result.bonFileId});
+    var livs=temps.map(function(t){
+      var liv={
+        type_prestation: t.type_prestation||b.presta||"",
+        nombre_personnes: (t.nombre_personnes!=null&&t.nombre_personnes!==""?t.nombre_personnes:b.pax),
+        date_evenement: t.date_evenement||b.date||"",
+        heure_mise_en_place: t.heure_mise_en_place||((b.mep||"").replace("h",":"))||"07:00",
+        heure_evenement: t.heure_evenement||((b.ev||"").replace("h",":"))||"",
+        heure_evenement_fin: t.heure_evenement_fin||"",
+        lieu: t.lieu||b.lieu||"", salle: t.salle||b.salle||"", contact: t.contact||b.contact||"",
+        service: (t.service!=null?t.service:(b.service||0)),
+        numero_commande: num, _blFile: part.filename||"", _slot:t._slot, _slotN:t._slotN
+      };
+      normLivTimes(liv);
+      var found=cfg?findPrepPresta(cfg, client, liv.type_prestation):null;
+      if(found) liv.prestaName=found.presta.name;
+      liv._found=found;
+      return liv;
+    });
+    var evIds=temps.length===1&&orig?[orig.eventId]:matchTemps(livs, cands);
+    if(livs.length>1) errs.push("BL "+num+" : "+livs.length+" temps lus → un bon et une entrée agenda par temps.");
+    if(cands.length>livs.length) errs.push("BL "+num+" : "+cands.length+" entrées agenda existantes pour "+livs.length+" temps — supprime à la main celle(s) qui n'a plus lieu d'être.");
+    for(var k=0;k<livs.length;k++){
+      var liv=livs[k], found=liv._found; delete liv._found;
+      var bonPdf=found?await bonPdfBase64Gen(found.client.name, found.presta, liv.nombre_personnes, liv, num):null;
+      if(!bonPdf){ errs.push((num||"?")+" : prestation non reconnue ("+client+" / "+liv.type_prestation+")"); viewLivs.push(liv); continue; }
+      var resp=await fetch("/api/process",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({googleToken:TOKEN, livraison:liv, numero_commande:num, client:found.client.name, blBase64:b64, bonPdfBase64:bonPdf, replaceEventId:evIds[k]||null, isModif:true})});
+      var result=await resp.json();
+      if(!result.ok){ errs.push((num||"?")+" : "+(result.error||"traitement refusé")); viewLivs.push(liv); continue; }
+      if(result.calOk===false) errs.push((num||"?")+" : "+(result.calError||"agenda non mis à jour"));
+      if(!evIds[k]) errs.push((num||"?")+(liv._slotN?" ("+liv.type_prestation+")":"")+" : aucune entrée agenda existante correspondante — une nouvelle a été créée.");
+      viewLivs.push(liv);
+      results.push({nb:liv.nombre_personnes, dev:num, liv:liv, sheetName:found.client.name+" · "+liv.type_prestation, bonPdfBase64:bonPdf, blBase64:(k===0?b64:null), calEventLink:result.calEventLink, pdfFileId:result.bonFileId});
+    }
   }
   if(results.length){ try{ await archiveEmail(msg.id); }catch(e){ btNotify("Email de modification non archivé : "+e.message,"warn"); } }
-  var nums=viewLivs.map(function(l){return l.numero_commande;}).filter(Boolean);
+  var nums=viewLivs.map(function(l){return l.numero_commande;}).filter(function(v,i,a){ return v&&a.indexOf(v)===i; });
   ORDERS[id]={status:results.length?"success":"partial", data:{numero_commande:nums.join(" · ")||((ex&&ex.numero_commande)||""), client:(ex&&ex.client)||"", isModif:true, livraisons:viewLivs, multiDev:nums.length>1}, sheetResult:results.length?results:null, error:errs.length?errs.join(" | "):null, msgId:msg.id, agendaReplaced:results.length>0};
   renderEmailList();
   (async function(){ for(var k=0;k<results.length;k++){ var x=results[k]; if(x.blBase64){autoPrint(x.blBase64); await new Promise(function(res){setTimeout(res,4000);});} if(x.bonPdfBase64){autoPrint(x.bonPdfBase64); await new Promise(function(res){setTimeout(res,4000);});} } })();
