@@ -5,6 +5,8 @@ function frAnthropicError(status, err) {
   const type = String((err && err.type) || "");
   if (/credit balance is too low|billing|purchase credits/i.test(msg))
     return "Crédit API Claude épuisé : les lectures automatiques sont suspendues. Un administrateur doit recharger les crédits (ou récupérer les crédits du forfait Max) sur " + CONSOLE + ", rubrique Billing, puis relancer le traitement.";
+  if (/model:|was retired|model.*not found|deprecat/i.test(msg))
+    return "Le modèle Claude utilisé n'est plus disponible chez Anthropic (" + msg.split(".")[0] + ") : définir la variable Netlify CLAUDE_MODEL avec un modèle actuel, ou mettre à jour briffetools.";
   if (type === "authentication_error" || status === 401)
     return "Clé API Claude refusée (invalide ou supprimée) : vérifier la variable ANTHROPIC_API_KEY sur Netlify.";
   if (type === "permission_error" || status === 403)

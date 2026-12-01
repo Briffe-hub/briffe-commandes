@@ -404,7 +404,7 @@ async function extractFromBody(body, subject, blHints) {
     method:"POST",
     headers:{"Content-Type":"application/json"},
     body:JSON.stringify({
-      model:"claude-sonnet-4-5",
+      model:"claude-sonnet-5-5",
       max_tokens:4000,
       messages:[{role:"user",content:[{type:"text",text:prompt}]}]
     })
@@ -534,7 +534,7 @@ async function extractFromBl(pdfB64, filename, body, subject){
     +"Sujet du mail : "+subject+"\n\nCorps du mail (contexte) :\n"+(body||"").slice(0,12000)+"\n\n"
     +"Réponds UNIQUEMENT en JSON valide sans markdown :\n{\"numero_bl\":\"123456-0\",\"numero_commande\":\"\",\"client\":\"EuraTech\",\"date_evenement\":\"JJ/MM/AAAA\",\"lieu\":\"adresse\",\"salle\":\"\",\"contact\":\"nom - tel\",\"temps\":[{\"type_prestation\":\"accueil cafe\",\"nombre_personnes\":25,\"heure_mise_en_place\":\"08:00\",\"heure_evenement\":\"08:30\",\"heure_evenement_fin\":\"\",\"service\":0,\"date_evenement\":\"\"},{\"type_prestation\":\"dejeuner buffet\",\"nombre_personnes\":25,\"heure_mise_en_place\":\"11:30\",\"heure_evenement\":\"12:00\",\"heure_evenement_fin\":\"13:30\",\"service\":1,\"date_evenement\":\"\"}]}";
   var resp=await fetch("/api/claude",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-    model:"claude-sonnet-4-5", max_tokens:3000,
+    model:"claude-sonnet-5-5", max_tokens:3000,
     messages:[{role:"user",content:[
       {type:"document",source:{type:"base64",media_type:"application/pdf",data:pdfB64}},
       {type:"text",text:prompt}
@@ -1604,7 +1604,7 @@ window.addEventListener("message", function(ev){
 /* ===== Traitement des mails de MODIFICATION (met à jour la commande existante) ===== */
 async function extractModif(body, subject){
   var prompt="Ce mail de La Consignerie est une MODIFICATION d'une commande existante. Extrait : le numéro de commande (format DEV-XXXXX), le client si présent, et pour CHAQUE livraison modifiée le NOUVEAU nombre de personnes (la valeur APRÈS la flèche « → », ex. « Convives : 60 → 49 » donne 49). Inclue aussi tout autre champ explicitement modifié s'il apparaît (date JJ/MM/AAAA, lieu, heure).\n\nSujet: "+subject+"\n\nCorps:\n"+body+"\n\nCLIENT : UNIVERSITE DE LILLE=UnivLille, EURATECHNOLOGIES/EURATECH=EuraTech, SCIENCES PO=SciencePo, CARSAT=Carsat, CCI=CCI. Sinon laisse vide.\n\nReponds UNIQUEMENT en JSON valide sans markdown : {\"numero_commande\":\"DEV-XXXXX\",\"client\":\"\",\"livraisons\":[{\"nombre_personnes\":49}]}";
-  var resp=await fetch("/api/claude",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-5",max_tokens:1000,messages:[{role:"user",content:[{type:"text",text:prompt}]}]})});
+  var resp=await fetch("/api/claude",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:1000,messages:[{role:"user",content:[{type:"text",text:prompt}]}]})});
   var data=await resp.json();
   var text=((data.content||[]).find(function(b){return b.type==="text";})||{}).text||"{}";
   try{ return JSON.parse(text.replace(/```json|```/g,"").trim()); }catch(e){ return null; }

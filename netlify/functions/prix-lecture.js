@@ -10,7 +10,7 @@ const { frAnthropicError } = require("../lib/anthropic-errors.js");
 // ce qui garde chaque appel court (limite de durée des fonctions Netlify).
 
 const U = require("../lib/briffe-users.js"); // comptes et rôles (lecteur < editeur < admin)
-const MODEL = process.env.PRIX_MODEL || "claude-sonnet-5-5";
+const MODEL = process.env.PRIX_MODEL || process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 const API_KEY = process.env.ANTHROPIC_API_KEY || "";
 
 function headers() {
