@@ -1530,8 +1530,10 @@ function svFmtDT(iso){ var d=new Date(iso); if(isNaN(d)) return ''; var p=functi
 var SV_ALT={ 'cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js':'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',
   'cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js':'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
   'cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js':'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js' };
-var SV_TEST={ 'jspdf':function(){ return window.jspdf&&window.jspdf.jsPDF; }, 'html2canvas':function(){ return window.html2canvas; }, 'pdf-lib':function(){ return window.PDFLib; }, 'pdf.min':function(){ return window.pdfjsLib; } };
-function svTestFor(src){ for(var k in SV_TEST) if(src.indexOf(k)>=0) return SV_TEST[k]; return function(){ return true; }; }
+var SV_TEST={ 'jspdf':function(){ return window.jspdf&&window.jspdf.jsPDF; }, 'html2canvas':function(){ return window.html2canvas; }, 'pdf-lib':function(){ return window.PDFLib; }, 'pdf.min':function(){ return window.pdfjsLib; },
+  'gsi/client':function(){ return window.google&&google.accounts&&google.accounts.oauth2; } };
+// bibliothèque sans test connu : considérée prête une fois sa balise chargée
+function svTestFor(src){ for(var k in SV_TEST) if(src.indexOf(k)>=0) return SV_TEST[k]; return function(){ var t=document.querySelector('script[src="'+src+'"]'); return !!(t&&t.dataset.loaded); }; }
 function svLoadOne(src, test){ return new Promise(function(res,rej){
   if(test()) return res();
   var old=document.querySelector('script[src="'+src+'"]');
@@ -1540,7 +1542,7 @@ function svLoadOne(src, test){ return new Promise(function(res,rej){
     s.addEventListener('error',function(){ clearTimeout(t); rej(new Error('chargement refusé')); }); };
   if(old&&!old.dataset.failed){ wait(old); return; }
   if(old) old.remove();
-  var s=document.createElement('script'); s.src=src; s.addEventListener('error',function(){ s.dataset.failed='1'; }); wait(s); document.head.appendChild(s);
+  var s=document.createElement('script'); s.src=src; s.addEventListener('error',function(){ s.dataset.failed='1'; }); s.addEventListener('load',function(){ s.dataset.loaded='1'; }); wait(s); document.head.appendChild(s);
 }); }
 async function svLoad(src){
   var test=svTestFor(src);
@@ -1904,7 +1906,7 @@ function svGoogleInit(){
 // À appeler directement dans le gestionnaire de clic (aucun await avant).
 function svGoogleStart(){
   if(G_TOKEN&&G_EXP>Date.now()) return Promise.resolve(G_TOKEN);
-  if(!svGoogleInit()) return Promise.reject(new Error('Google n\'est pas encore chargé : « Réessayer » dans un instant'));
+  if(!svGoogleInit()){ svLoad('https://accounts.google.com/gsi/client').then(svGoogleInit).catch(function(){}); return Promise.reject(new Error('Google n\'est pas encore chargé : « Réessayer » dans un instant')); }
   if(G_PENDING) G_PENDING.rej(new Error('Demande Google remplacée'));
   var pr=new Promise(function(res,rej){ G_PENDING={res:res,rej:rej}; });
   try{ G_CLIENT.requestAccessToken({prompt:''}); }catch(e){ G_PENDING=null; return Promise.reject(e); }
