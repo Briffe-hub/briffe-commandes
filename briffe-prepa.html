@@ -1940,6 +1940,19 @@ async function svAgenda(tokP){
     var ev={ summary:svTitre(r,env.modif), location:r.lieu||'', description:desc,
       start:{dateTime:date+'T'+h1+':00',timeZone:'Europe/Paris'}, end:{dateTime:date+'T'+h2+':00',timeZone:'Europe/Paris'}, colorId:'9' };
     var base='https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(CAL_ID)+'/events', resp;
+    // dédoublonnage : entrée déjà connue d'un autre envoi de la même réception, sinon entrée « Prestation R<id> » déjà présente dans l'agenda
+    if(!env.agenda_event_id){
+      (SV.hist||[]).some(function(h){ var a=h.steps&&h.steps.agenda; var id=h.agenda_event_id||(a&&a.ok&&a.event_id); if(h.reception&&h.reception.id==r.id&&id){ env.agenda_event_id=id; return true; } return false; });
+    }
+    if(!env.agenda_event_id){
+      try{
+        var d0=new Date(date+'T00:00:00'), qs='?q='+encodeURIComponent('R'+r.id)+'&singleEvents=true&maxResults=20&timeMin='+encodeURIComponent(new Date(d0.getTime()-864e5).toISOString())+'&timeMax='+encodeURIComponent(new Date(d0.getTime()+2*864e5).toISOString());
+        var lr=await fetch(base+qs,{headers:{Authorization:'Bearer '+tok}}), lj=await lr.json();
+        var re=new RegExp('Prestation R'+r.id+'(?!\\d)');
+        var dup=(lj.items||[]).find(function(x){ return x.status!=='cancelled'&&re.test(x.description||''); });
+        if(dup) env.agenda_event_id=dup.id;
+      }catch(e){ console.warn('recherche doublon agenda', e); }
+    }
     if(env.agenda_event_id){ resp=await fetch(base+'/'+encodeURIComponent(env.agenda_event_id),{method:'PATCH',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(ev)}); }
     if(!resp||!resp.ok){ resp=await fetch(base,{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(ev)}); }
     var out=await resp.json().catch(function(){return {};});
