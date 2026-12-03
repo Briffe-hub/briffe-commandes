@@ -1810,13 +1810,14 @@ function svHistHtml(rec){
   var h='<div class="sv-sec">'+(rec?'Envois de cette prestation':'Derniers envois')+'</div>';
   if(!SV.hist) return h+'<div class="mut" style="font-size:12px">Chargement…</div>';
   if(!SV.hist.length) return h+'<div class="mut" style="font-size:12px">Aucun envoi pour l\'instant.</div>';
-  return h+'<div class="sv-hist">'+SV.hist.map(function(e){
+  return h+'<div class="sv-hist">'+SV.hist.map(function(e,i){
     var st=e.steps||{}, okN=['archive','email','notification','agenda'].filter(function(k){ return st[k]&&st[k].ok; }).length, r=e.reception||{};
     return '<div class="sv-env"><div class="top"><span class="tag'+(e.modif?' mod':'')+'">'+(e.modif?'Modification v'+e.version:'Envoi v'+e.version)+'</span>'+
       (rec?'':'<b>R'+esc(r.id)+' · '+esc(r.client||r.name)+'</b> <span class="mut">'+esc(svFmtD(r.date))+'</span>')+
       '<span style="color:#b0b0a8">'+esc(svFmtDT(e.at))+' · '+esc(e.author)+'</span><span class="dots" title="'+esc(['archive','email','notification','agenda'].map(function(k){ return k+' : '+((st[k]&&st[k].message)||'—'); }).join('\n'))+'">'+okN+' / 4 étapes</span></div>'+
       (e.commentaire?'<div style="color:#b0b0a8;margin-top:4px">'+esc(e.commentaire)+'</div>':'')+
-      '<div class="docs">'+(e.files||[]).map(function(f){ return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener">'+esc(f.label)+'</a>'; }).join('')+'</div></div>';
+      '<div class="docs">'+(e.files||[]).map(function(f){ return '<a href="'+esc(f.url)+'" target="_blank" rel="noopener">'+esc(f.label)+'</a>'; }).join('')+'</div>'+
+      (!(st.agenda&&st.agenda.ok)&&svCanSend()&&!SV.busy?'<div style="margin-top:6px"><span style="color:#f87171;font-size:12px">Agenda : '+esc((st.agenda&&st.agenda.message)||'non fait')+'</span> <button class="btn" style="padding:2px 8px" onclick="svAgendaHist('+i+')">Créer l\'entrée agenda</button></div>':'')+'</div>';
   }).join('')+'</div>';
 }
 async function svSaveCfg(){
@@ -1912,6 +1913,13 @@ function svGoogleStart(){
   try{ G_CLIENT.requestAccessToken({prompt:''}); }catch(e){ G_PENDING=null; return Promise.reject(e); }
   var to=new Promise(function(res,rej){ setTimeout(function(){ rej(new Error('Pas de réponse de Google (fenêtre bloquée ?) : « Réessayer »')); },90000); });
   return Promise.race([pr,to]);
+}
+// Rattrapage depuis l'historique : entrée agenda d'un envoi dont l'étape agenda a échoué (Google demandé dans le clic)
+function svAgendaHist(i){
+  var e=SV.hist&&SV.hist[i]; if(!e) return;
+  var tokP=svGoogleStart(); tokP.catch(function(){});
+  SV.lastEnv=e; if(!e.agenda_event_id&&e.steps&&e.steps.agenda&&e.steps.agenda.event_id) e.agenda_event_id=e.steps.agenda.event_id;
+  SV.steps=SV.steps||{}; svAgenda(tokP).then(function(){ var a=SV.steps.agenda||{}; if(!a.ok) alert('Agenda : '+(a.message||'échec')); });
 }
 async function svAgenda(tokP){
   var env=SV.lastEnv; if(!env) return;
