@@ -1525,7 +1525,32 @@ async function svPost(body){
 }
 function svFmtD(d){ var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?m[3]+'/'+m[2]+'/'+m[1]:(d||''); }
 function svFmtDT(iso){ var d=new Date(iso); if(isNaN(d)) return ''; var p=function(n){return (n<10?'0':'')+n;}; return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+'h'+p(d.getMinutes()); }
-function svLoad(src){ return new Promise(function(res,rej){ if(document.querySelector('script[src="'+src+'"]')) return res(); var s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=function(){ rej(new Error('Chargement impossible : '+src)); }; document.head.appendChild(s); }); }
+// Charge une bibliothèque et ne rend la main que lorsqu'elle est réellement disponible (test()).
+// Une balise déjà présente mais en échec ou encore en cours ne suffit plus ; second CDN en secours.
+var SV_ALT={ 'cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js':'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',
+  'cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js':'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+  'cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js':'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js' };
+var SV_TEST={ 'jspdf':function(){ return window.jspdf&&window.jspdf.jsPDF; }, 'html2canvas':function(){ return window.html2canvas; }, 'pdf-lib':function(){ return window.PDFLib; }, 'pdf.min':function(){ return window.pdfjsLib; } };
+function svTestFor(src){ for(var k in SV_TEST) if(src.indexOf(k)>=0) return SV_TEST[k]; return function(){ return true; }; }
+function svLoadOne(src, test){ return new Promise(function(res,rej){
+  if(test()) return res();
+  var old=document.querySelector('script[src="'+src+'"]');
+  var wait=function(s){ var t=setTimeout(function(){ rej(new Error('délai dépassé')); },20000);
+    s.addEventListener('load',function(){ clearTimeout(t); test()?res():rej(new Error('bibliothèque absente après chargement')); });
+    s.addEventListener('error',function(){ clearTimeout(t); rej(new Error('chargement refusé')); }); };
+  if(old&&!old.dataset.failed){ wait(old); return; }
+  if(old) old.remove();
+  var s=document.createElement('script'); s.src=src; s.addEventListener('error',function(){ s.dataset.failed='1'; }); wait(s); document.head.appendChild(s);
+}); }
+async function svLoad(src){
+  var test=svTestFor(src);
+  try{ await svLoadOne(src,test); return; }
+  catch(e){
+    var alt=SV_ALT[src.replace(/^https?:\/\//,'')];
+    if(!alt) throw new Error('Chargement impossible : '+src+' ('+e.message+')');
+    try{ await svLoadOne(alt,test); }catch(e2){ throw new Error('Chargement impossible de '+src.split('/').pop()+' (réseau ou bloqueur) : recharge la page et réessaie.'); }
+  }
+}
 
 // ---------- 1. connexion à l'ouverture de la tuile ----------
 function svGate(msg){
