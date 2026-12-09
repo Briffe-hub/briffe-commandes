@@ -395,10 +395,20 @@ function enumModel(type){
 
 // Ligne : opts = { store:[...], loc:[...] } rend la cellule éditable (menu déroulant)
 function line(cat,el,qty,store,loc,cmt,opts){return {cat,el,qty,store:store||"",loc:loc||"",cmt:cmt||"",opts:opts||null};}
-// Ligne vaisselle : Fournisseur (Briffe/Exel/Autre) + Livraison (Labo/Direct client)
+// Ligne vaisselle : Fournisseur (liste du Paramétrage + Autre) + Livraison (Labo/Direct client)
+// Fournisseurs de vaisselle / matériel : liste partagée, éditable dans ⚙ Paramétrage (PARAMS.fournisseurs, texte « A, B, C »)
+var FOURN_DEFAULT=["Briffe","Exel"];
+function FOURN(){
+  var raw=(typeof PARAMS!=='undefined'&&PARAMS&&typeof PARAMS.fournisseurs==='string')?PARAMS.fournisseurs:'';
+  var l=raw.split(/[,;\n]/).map(function(x){ return x.trim(); }).filter(Boolean);
+  var seen={}; l=l.filter(function(x){ var k=x.toLowerCase(); if(seen[k]||k==='autre') return false; seen[k]=1; return true; });
+  return l.length?l:FOURN_DEFAULT.slice();
+}
 function vline(el,qty,cmt,defStore,defLoc){
-  return line("Vaisselle",el,qty,defStore||"Briffe",defLoc||"Labo",cmt,
-    {store:["Briffe","Exel","Autre"], loc:["Labo","Direct client"]});
+  var f=FOURN(), st=defStore||"Briffe";
+  if(f.indexOf(st)<0) st=f[0]; // fournisseur par défaut retiré de la liste : premier de la liste
+  return line("Vaisselle",el,qty,st,defLoc||"Labo",cmt,
+    {store:f.concat(["Autre"]), loc:["Labo","Direct client"]});
 }
 
 // Alcool : à partir des quantités SERVIES (coupes/verres/unités) → bouteilles, via les paramètres.
@@ -963,7 +973,9 @@ function cell(g,r,which){
   if(!opts) return '<td class="'+cls+'">'+esc(cur)+'</td>';
   const key=(which==='store'?'s_':'l_')+slug(g.title)+'_'+slug(r.el);
   const val=(S.choice[key]!=null?S.choice[key]:cur);
-  const o=opts.map(op=>'<option'+(op===val?' selected':'')+'>'+esc(op)+'</option>').join('');
+  // valeur enregistrée absente de la liste (fournisseur retiré, ancienne prestation) : conservée et affichée
+  const all=(val&&opts.indexOf(val)<0)?opts.concat([val]):opts;
+  const o=all.map(op=>'<option'+(op===val?' selected':'')+'>'+esc(op)+'</option>').join('');
   let html='<td class="'+cls+'"><select class="cellsel" onchange="setChoice(\''+key+'\',this.value)">'+o+'</select>';
   if(val==='Autre') html+='<input class="cellother" placeholder="préciser" value="'+esc(S.choiceOther[key]||'')+'" oninput="setOther(\''+key+'\',this.value)">';
   return html+'</td>';
@@ -987,7 +999,8 @@ function addLine(grp){ (S.add[S.type]=S.add[S.type]||[]).push({grp:grp,cat:'',el
 function setAdd(type,idx,field,val){ if(S.add[type]&&S.add[type][idx]) S.add[type][idx][field]=val; }
 function delAdd(type,idx){ if(S.add[type]){ S.add[type].splice(idx,1); renderSheet(); } }
 // Listes déroulantes des ajouts manuels (catégorie / stockage / livraison)
-var STORE_OPTS=["Quai","Chambre froide","Camion","Labo","Économat","Platerie","Liaison froide","Liaison chaude","Briffe","Exel"];
+var STORE_BASE=["Quai","Chambre froide","Camion","Labo","Économat","Platerie","Liaison froide","Liaison chaude"];
+function storeOpts(){ var o=STORE_BASE.slice(); FOURN().forEach(function(f){ if(o.indexOf(f)<0) o.push(f); }); return o; }
 var LOC_OPTS=["Briffe","Direct client","Labo","Panifrais"];
 function addOptList(opts,val,free){
   var h='<option value="">—</option>', inList=false;
@@ -1030,7 +1043,7 @@ function addedRow(type,idx,a,showLoc,groupTitles){
   return '<tr class="added"><td class="eid">'+esc(a.el?codeFor(a.el):'')+'</td><td class="cat">'+catSel+'</td>'
     +'<td class="el">'+txt('el','elin','élément')+'</td>'
     +'<td class="qty">'+txt('qty','qtyin','qté')+'</td>'
-    +'<td class="store">'+sel('store',STORE_OPTS)+'</td>'
+    +'<td class="store">'+sel('store',storeOpts())+'</td>'
     +(showLoc?'<td class="loc">'+sel('loc',LOC_OPTS)+'</td>':'')
     +'<td class="cmt">'+txt('cmt','celltext','commentaire')+'</td>'
     +'<td class="act no-print"><button class="rowdel" title="Supprimer la ligne" onclick="delAdd(\''+type+'\','+idx+')">✕</button></td></tr>';
@@ -1193,8 +1206,22 @@ function setSplitParam(which,val){
   renderSheet();
 }
 function pRow(label,path,val){ return '<div class="pm-row"><label>'+label+'</label><input type="number" step="0.01" min="0" value="'+val+'" oninput="setParam(\''+path+'\',this.value)"></div>'; }
+// Liste des fournisseurs (édition dans ⚙ Paramétrage)
+function fournHtml(){
+  var l=FOURN(), h='<div class="pm-sec">Fournisseurs (vaisselle / matériel)</div><div class="pm-hint">proposés dans la colonne Fournisseur des lignes vaisselle et dans Stockage des ajouts manuels ; « Autre » reste toujours disponible</div>';
+  l.forEach(function(f,i){ h+='<div class="pm-row"><label>'+esc(f)+(i===0?' <span class="mut">(par défaut si le fournisseur prévu est retiré)</span>':'')+'</label><span style="display:flex;gap:6px">'
+    +(i>0?'<button class="btn" type="button" style="padding:2px 8px" onclick="fournMove('+i+',-1)" title="Monter">↑</button>':'')
+    +'<button class="btn" type="button" style="padding:2px 8px" onclick="fournDel('+i+')"'+(l.length<2?' disabled title="Il faut au moins un fournisseur"':'')+'>Retirer</button></span></div>'; });
+  h+='<div class="pm-row"><input id="pm-fourn-new" placeholder="Nouveau fournisseur" style="flex:1" onkeydown="if(event.key===\'Enter\'){event.preventDefault();fournAdd();}"><button class="btn" type="button" onclick="fournAdd()">Ajouter</button></div>';
+  return h;
+}
+function fournSet(l){ PARAMS.fournisseurs=l.join(', '); renderParamsForm(); renderSheet(); setPmStatus('Liste modifiée : pense à Enregistrer pour toute l’équipe.'); }
+function fournAdd(){ var i=document.getElementById('pm-fourn-new'), v=(i&&i.value||'').trim().replace(/[,;]/g,' '); if(!v) return; var l=FOURN();
+  if(/^autre$/i.test(v)||l.some(function(x){ return x.toLowerCase()===v.toLowerCase(); })){ setPmStatus('« '+v+' » est déjà dans la liste.','err'); return; } l.push(v); fournSet(l); }
+function fournDel(i){ var l=FOURN(); if(l.length<2) return; l.splice(i,1); fournSet(l); }
+function fournMove(i,d){ var l=FOURN(), j=i+d; if(j<0||j>=l.length) return; var t=l[i]; l[i]=l[j]; l[j]=t; fournSet(l); }
 function renderParamsForm(){
-  var h='';
+  var h=fournHtml();
   h+='<div class="pm-sec">Softs — bouteilles = ⌈ convives × L/pers ÷ contenance ⌉</div>';
   h+='<div class="pm-hint">valeurs par type de jus / d’eau</div>';
   h+=pRow('Jus — L / personne','softs.jus.lpp',P_soft('jus').lpp)+pRow('Jus — contenance bouteille (L)','softs.jus.bottle_l',P_soft('jus').bottle_l);
