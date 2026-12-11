@@ -17,6 +17,7 @@
 const crypto = require("crypto");
 const U = require("../lib/briffe-users.js");
 const mcp = require("./sextan-mcp.js");
+const EX = require("../lib/briffe-extras.js");
 
 const SITE_ID = process.env.SITE_ID || process.env.NETLIFY_SITE_ID;
 const NTOKEN = process.env.NETLIFY_TOKEN || process.env.NETLIFY_API_KEY;
@@ -230,6 +231,12 @@ exports.handler = async function (event) {
           if (res && res.success !== false && !res.error && !res.rpc_error && n !== 0) env.steps.notification = { ok: true, message: "Notifié dans Sextan : " + cfg.notify_users.join(", ") + ((res.unknown_recipients || []).length ? " (inconnus : " + res.unknown_recipients.join(", ") + ")" : "") };
           else env.steps.notification = { ok: false, message: "Notification refusée par Sextan : " + str((res && (res.error || res.text || (res.rpc_error && res.rpc_error.message) || (res.unknown_recipients && "destinataires inconnus : " + res.unknown_recipients.join(", ")))) || "erreur inconnue", 300) };
         } catch (e) { env.steps.notification = { ok: false, message: "Notification impossible : " + e.message }; }
+      }
+
+      // 4. Besoins de personnel extra -> brique Gestion des extras (non bloquant)
+      if (body.extras && Array.isArray(body.extras.postes)) {
+        try { const x = await EX.upsertFromPrepa(rec.reception, body.extras, me.name || me.login); env.steps.extras = { ok: true, message: x.message }; }
+        catch (e) { env.steps.extras = { ok: false, message: "Brique Extras non mise à jour : " + e.message }; }
       }
 
       env.steps.agenda = { ok: false, pending: true, message: "En attente (faite depuis la page)" };

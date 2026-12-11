@@ -25,7 +25,8 @@ const BRIQUES = [
   { id: "prepa",     label: "Préparation prestation" },
   { id: "liens",     label: "Menu de liens (QR)" },
   { id: "cartels",   label: "Cartels allergènes" },
-  { id: "prix",      label: "Prix fournisseurs" }
+  { id: "prix",      label: "Prix fournisseurs" },
+  { id: "extras",    label: "Gestion des extras" }
 ];
 const BRIQUE_IDS = BRIQUES.map(b => b.id);
 // Comptes créés avant les droits par brique : leur rôle valait pour Prix et Préparation.
@@ -121,7 +122,7 @@ const MASTER = { id: "secours", login: "secours", name: "Accès de secours", rol
 function publicUser(u) {
   normUser(u);
   return { id: u.id, login: u.login, name: u.name || u.login, role: u.is_admin ? "admin" : (u.role || "lecteur"), is_admin: !!u.is_admin, perms: Object.assign({}, u.perms),
-    master: !!u.master, must_change: !!u.must_change, active: u.active !== false, created: u.created || null, updated: u.updated || null, last_login: u.last_login || null };
+    master: !!u.master, must_change: !!u.must_change, prestataire_id: u.prestataire_id || null, active: u.active !== false, created: u.created || null, updated: u.updated || null, last_login: u.last_login || null };
 }
 // Niveau effectif d'un compte sur une brique ("aucun" si pas d'accès)
 function levelFor(user, brique) {

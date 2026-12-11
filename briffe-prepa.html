@@ -271,6 +271,9 @@ const S = {
   technique:true, tMulti:null, tRall:null, tTouret:null,
   // service détaillé
   mhOn:false, mhDuree:2.5, serveurNb:0, serveurDuree:2.5,
+  // interne / extra (brique Extras) et cuisine sur place
+  mhExtra:false, mhInterne:'', serveurExtra:0, serveurInterne:'',
+  commisNb:0, commisExtra:0, commisDuree:2.5, cuisinierNb:0, cuisinierExtra:0, cuisinierDuree:2.5, chefNb:0, chefExtra:0, chefDuree:2.5, cuisInterne:'',
   // mobilier
   tblNb:0, tblHousse:false, mdNb:0, mdHousse:false, nappesOn:false, nappesNb:null,
   // planches (cocktail)
@@ -473,14 +476,36 @@ function optionsGroup(){
 var VAC_MIN=2.5;
 function vacDur(v){ v=N(v); return v>0?Math.max(VAC_MIN,v):VAC_MIN; }
 function vacHint(v){ return (N(v)>0&&N(v)<VAC_MIN)?'<div class="mini" style="color:#f59e0b;font-size:11px">Minimum légal '+String(VAC_MIN).replace('.',',')+' h : compté '+String(VAC_MIN).replace('.',',')+' h</div>':''; }
+function numMini(label,k,max){ return '<div class="mini"><span class="f-label" style="margin:0">'+label+'</span><input type="number" min="0"'+(max!=null?' max="'+max+'"':'')+' class="m-num" value="'+N(S[k])+'" oninput="S.'+k+'=Math.max(0,'+(max!=null?'Math.min('+max+',+this.value)':'+this.value')+');renderSheet()" onchange="render()"></div>'; }
+function txtMini(label,k){ return '<div class="mini"><span class="f-label" style="margin:0">'+label+'</span><input type="text" class="m-num" style="width:140px" value="'+esc(S[k]||'')+'" oninput="S.'+k+'=this.value;renderSheet()"></div>'; }
+// Personnel : « dont N extra(s) · interne : noms »
+function staffCmt(nb,ex,noms){ nb=N(nb); ex=Math.min(N(ex),nb); if(!nb) return ''; var t=[]; if(ex) t.push('dont '+ex+' extra'+(ex>1?'s':'')); if(nb-ex>0) t.push((nb-ex)+' interne'+(nb-ex>1?'s':'')+(noms?' : '+noms:'')); return t.join(' · '); }
+// Cuisine sur place : commis, cuisinier, chef de partie (vacations 2,5 h minimum)
+var CUIS_POSTES=[['commis','Commis'],['cuisinier','Cuisinier'],['chef','Chef de partie']];
+function cuisineBlock(){
+  var rows=[];
+  CUIS_POSTES.forEach(function(p){ var nb=N(S[p[0]+'Nb']); if(!nb) return;
+    rows.push(line("cuisine",p[1],nb,"","",staffCmt(nb,S[p[0]+'Extra'],S.cuisInterne)));
+    rows.push(line("cuisine","Vacation "+p[1].toLowerCase(),vacDur(S[p[0]+'Duree']),"","","durée en h — minimum légal 2,5 h")); });
+  if(rows.length) rows.push(line("cuisine","Tenues cuisine",CUIS_POSTES.reduce(function(a,p){ return a+N(S[p[0]+'Nb']); },0),"Quai","Briffe"));
+  return rows;
+}
+// Besoins de personnel transmis à la brique Extras lors de « Valider et envoyer »
+function extrasPayload(){
+  var P=[], mh=S.mhOn?1:0;
+  if(mh) P.push({poste:'mh',label:"Maître d'hôtel",nb:1,extra:S.mhExtra?1:0,interne:S.mhExtra?'':(S.mhInterne||''),duree:vacDur(S.mhDuree)});
+  if(N(S.serveurNb)) P.push({poste:'serveur',label:'Serveur',nb:N(S.serveurNb),extra:Math.min(N(S.serveurExtra),N(S.serveurNb)),interne:S.serveurInterne||'',duree:vacDur(S.serveurDuree)});
+  CUIS_POSTES.forEach(function(p){ var nb=N(S[p[0]+'Nb']); if(nb) P.push({poste:p[0],label:p[1],nb:nb,extra:Math.min(N(S[p[0]+'Extra']),nb),interne:S.cuisInterne||'',duree:vacDur(S[p[0]+'Duree'])}); });
+  return {debut:S.heure||'', postes:P};
+}
 function serviceBlock(alc){
   const nb=N(S.nb);
   const mh=S.mhOn?1:0;
   const serveur=N(S.serveurNb);
   return [
-    line("service","Maître d'hôtel",mh),
+    line("service","Maître d'hôtel",mh,"","",mh?(S.mhExtra?'extra':('interne'+(S.mhInterne?' : '+S.mhInterne:''))):''),
     line("service","Vacation maître d'hôtel",mh?vacDur(S.mhDuree):0,"Quai","","durée en h — minimum légal 2,5 h"),
-    line("service","Serveur",serveur,"Quai","Briffe"),
+    line("service","Serveur",serveur,"Quai","Briffe",staffCmt(serveur,S.serveurExtra,S.serveurInterne)),
     line("service","Vacation par serveur",serveur>0?vacDur(S.serveurDuree):0,"Quai","","durée en h — minimum légal 2,5 h"),
     line("service","Tenues de service",mh+serveur,"Quai","Briffe","T-shirt + casquette"),
     line("service","Tablier service",mh+serveur),
@@ -568,6 +593,7 @@ function modelChaud(){
   grp.push(softsGroup());
   grp.push(alcoolGroup(a));
   grp.push({title:"Service", rows:serviceBlock(a)});
+  { const cz=cuisineBlock(); if(cz.length) grp.push({title:"Cuisine", rows:cz}); }
   return grp;
 }
 
@@ -617,6 +643,7 @@ function modelFroid(){
   grp.push(softsGroup());
   grp.push(alcoolGroup(a));
   grp.push({title:"Service", rows:serviceBlock(a)});
+  { const cz=cuisineBlock(); if(cz.length) grp.push({title:"Cuisine", rows:cz}); }
   return grp;
 }
 
@@ -673,6 +700,7 @@ function modelCocktail(){
   grp.push(softsGroup());
   grp.push(alcoolGroup(a));
   grp.push({title:"Service", rows:serviceBlock(a)});
+  { const cz=cuisineBlock(); if(cz.length) grp.push({title:"Cuisine", rows:cz}); }
   return grp;
 }
 
@@ -719,6 +747,7 @@ function modelBBQ(){
   grp.push(softsGroup());
   grp.push(alcoolGroup(a));
   grp.push({title:"Service", rows:serviceBlock(a)});
+  { const cz=cuisineBlock(); if(cz.length) grp.push({title:"Cuisine", rows:cz}); }
   return grp;
 }
 
@@ -806,6 +835,7 @@ function modelPDJ(){
   grp.push(hygieneGroup());
   grp.push(mobilierGroup());
   grp.push({title:"Service", rows:serviceBlock(alcoolQty())});
+  { const cz=cuisineBlock(); if(cz.length) grp.push({title:"Cuisine", rows:cz}); }
   return grp;
 }
 function modelPC(){
@@ -839,6 +869,7 @@ function modelPC(){
   grp.push(hygieneGroup());
   grp.push(mobilierGroup());
   grp.push({title:"Service", rows:serviceBlock(alcoolQty())});
+  { const cz=cuisineBlock(); if(cz.length) grp.push({title:"Cuisine", rows:cz}); }
   return grp;
 }
 
@@ -924,9 +955,21 @@ function renderPanel(){
   // Service
   let sv=toggleRow("Maître d'hôtel",'mhOn');
   if(S.mhOn) sv+='<div class="mini"><span class="f-label" style="margin:0">Durée MH (h, min. 2,5)</span><input type="number" min="2.5" step="0.5" class="m-num" value="'+S.mhDuree+'" oninput="S.mhDuree=+this.value;renderSheet()" onchange="if(N(this.value)<VAC_MIN){S.mhDuree=VAC_MIN;render();}"></div>'+vacHint(S.mhDuree);
-  sv+='<div class="mini"><span class="f-label" style="margin:0">Serveurs (nombre)</span><input type="number" min="0" class="m-num" value="'+S.serveurNb+'" oninput="S.serveurNb=+this.value;renderSheet()"></div>';
+  if(S.mhOn){ sv+=toggleRow("MH en extra",'mhExtra'); if(!S.mhExtra) sv+=txtMini('MH interne (nom)','mhInterne'); }
+  sv+='<div class="mini"><span class="f-label" style="margin:0">Serveurs (nombre)</span><input type="number" min="0" class="m-num" value="'+S.serveurNb+'" oninput="S.serveurNb=+this.value;renderSheet()" onchange="render()"></div>';
+  if(N(S.serveurNb)){ sv+=numMini('dont serveurs extras','serveurExtra',N(S.serveurNb)); if(N(S.serveurNb)>N(S.serveurExtra)) sv+=txtMini('Serveurs internes (noms)','serveurInterne'); }
   sv+='<div class="mini"><span class="f-label" style="margin:0">Durée serveur (h, min. 2,5)</span><input type="number" min="2.5" step="0.5" class="m-num" value="'+S.serveurDuree+'" oninput="S.serveurDuree=+this.value;renderSheet()" onchange="if(N(this.value)<VAC_MIN){S.serveurDuree=VAC_MIN;render();}"></div>'+vacHint(S.serveurDuree);
+  // interne / extra
   add('service','Service',sv);
+
+  // Cuisine sur place
+  let cu='';
+  CUIS_POSTES.forEach(function(p){ var k=p[0];
+    cu+=numMini(p[1]+' (nombre)',k+'Nb');
+    if(N(S[k+'Nb'])){ cu+=numMini('dont extras',k+'Extra',N(S[k+'Nb']));
+      cu+='<div class="mini"><span class="f-label" style="margin:0">Durée '+p[1].toLowerCase()+' (h, min. 2,5)</span><input type="number" min="2.5" step="0.5" class="m-num" value="'+S[k+'Duree']+'" oninput="S.'+k+'Duree=+this.value;renderSheet()" onchange="if(N(this.value)<VAC_MIN){S.'+k+'Duree=VAC_MIN;render();}"></div>'+vacHint(S[k+'Duree']); } });
+  if(CUIS_POSTES.some(function(p){ return N(S[p[0]+'Nb'])>N(S[p[0]+'Extra']); })) cu+=txtMini('Cuisine interne (noms)','cuisInterne');
+  add('cuisine','Cuisine',cu);
 
   // Mobilier
   let mo='<div class="mini"><span class="f-label" style="margin:0">Tables (nombre)</span><input type="number" min="0" class="m-num" value="'+S.tblNb+'" oninput="S.tblNb=+this.value;renderSheet()"></div>'
@@ -1134,7 +1177,7 @@ function resetForm(){
   Object.assign(S,{client:"",date:"",heure:"",nb:0,sextan:"",entree:false,plat:false,dessert:false,
     gn11:0,gn12:0,nbPlats:0,chafingManual:0,cocktailAssiettes:0,softs:false,alcool:false,etuve:false,
     technique:true,tMulti:null,tRall:null,tTouret:null,
-    mhOn:false,mhDuree:2.5,serveurNb:0,serveurDuree:2.5,
+    mhOn:false,mhDuree:2.5,serveurNb:0,serveurDuree:2.5,mhExtra:false,mhInterne:'',serveurExtra:0,serveurInterne:'',commisNb:0,commisExtra:0,commisDuree:2.5,cuisinierNb:0,cuisinierExtra:0,cuisinierDuree:2.5,chefNb:0,chefExtra:0,chefDuree:2.5,cuisInterne:'',
     tblNb:0,tblHousse:false,mdNb:0,mdHousse:false,nappesOn:false,nappesNb:null,
     sale:false,sucre:false,fromage:false,mixte:false,vege:false,
     boissFroides:true,pdjVienno:true,pdjPain:false,pdjFruits:true,pdjYaourt:false,pcSucre:true,pcSale:false,thePct:null,
@@ -1769,7 +1812,7 @@ async function svLoadHist(){
 }
 var SV_STEPS=[['archive','Archivage'],['email','Mail exploitation'],['notification','Notification Sextan'],['agenda','Agenda logistique']];
 function svStepsHtml(steps){
-  return '<div class="sv-steps">'+SV_STEPS.map(function(x){
+  return '<div class="sv-steps">'+SV_STEPS.concat(SV.steps&&SV.steps.extras?[['extras','Brique Extras']]:[]).map(function(x){
     var s=steps[x[0]]||{}; var st=s.run?'run':(s.ok?'ok':(s.pending||s.ok===undefined?'wait':'ko'));
     var ic=st==='ok'?'✓':st==='ko'?'✗':st==='run'?'…':'·';
     return '<div class="sv-step '+st+'"><span class="ic">'+ic+'</span><span>'+x[1]+'</span><span class="msg">'+esc(s.message||(st==='wait'?'en attente':''))+
@@ -1906,11 +1949,12 @@ async function svSend(){
   var safe=function(s){ return String(s||'').replace(/[\\/:*?"<>|]+/g,'-').trim(); };
   var base='R'+rec.id+' · '+safe(rec.client||rec.name)+' · '+svFmtD(rec.date).replace(/\//g,'-');
   var pr=SV.parts||{}, DD=SV.dispatch||{}, lu=!!(pr.dispatch&&DD.split&&DD.by), sans={ cuisine:!pr.cuisine&&(!pr.dispatch||(lu&&!DD.by.cuisine)), patisserie:!pr.patisserie&&(!pr.dispatch||(lu&&!DD.by.patisserie)) };
-  var j=await svPost({ action:'valider', reception:rec, commentaire:SV.comment||'', sans:sans,
+  var j=await svPost({ action:'valider', reception:rec, commentaire:SV.comment||'', sans:sans, extras:extrasPayload(),
     files:Object.assign({ prep:SV.prep.b64 }, SV.parts||{}),
     names:{ prep:'BON PREP · '+base+'.pdf', cuisine:'DISPATCH CUISINE · '+base+'.pdf', patisserie:'DISPATCH PATISSERIE · '+base+'.pdf', logistique:'DISPATCH LOGISTIQUE · '+base+'.pdf', dispatch:'BONS DE DISPATCH · '+base+'.pdf' } });
   if(!j.ok){ SV.err=j.error||'Envoi impossible.'; ['archive','email','notification'].forEach(function(k){ SV.steps[k]=(j.steps&&j.steps[k])||{ok:false,message:'non fait'}; }); SV.busy=false; SV.phase='recap'; svRender(); return; }
   ['archive','email','notification'].forEach(function(k){ SV.steps[k]=j.steps[k]; });
+  if(j.steps&&j.steps.extras) SV.steps.extras=j.steps.extras;
   SV.lastEnv=j.envoi; SV.lastEnv.agenda_event_id=j.agenda_event_id;
   await svAgenda(gTok);
   SV.busy=false; SV.phase='fini'; SV.dispatch=null; SV.parts=null; SV.noDispatch=false; SV.comment=''; SV.prep=null;

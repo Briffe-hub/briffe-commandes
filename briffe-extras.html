@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gestion des extras · briffetools</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0f0f;--panel:#141414;--panel-2:#181818;--line:#222;--line-2:#2a2a2a;--ink:#e8e8e0;--mut:#9a9a92;--mut-2:#6f6f68;--red:#b3242e;--ok:#22c55e;--warn:#f59e0b;--err:#f87171;--blue:#93c5fd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'DM Mono',ui-monospace,Menlo,monospace;font-size:13px}
+header{display:flex;align-items:center;gap:14px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header a.back{color:var(--mut);text-decoration:none;font-size:12px}
+header .brand{font-size:16px}header .brand b{font-weight:500}header .brand i{color:var(--red);font-style:normal}
+header .sub{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin-left:6px}
+nav.tabs{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid var(--line);background:var(--panel);overflow-x:auto}
+nav.tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;padding:12px 14px;color:var(--mut);letter-spacing:.12em;text-transform:uppercase;font-size:11px}
+nav.tabs button.on{color:var(--ink);border-bottom-color:var(--red)}
+main{max-width:1320px;margin:0 auto;padding:20px 24px 90px}
+h2{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--warn);font-weight:500;margin:22px 0 10px}
+.card{background:var(--panel);border:1px solid var(--line-2);border-radius:10px;padding:14px;margin-bottom:12px}
+.card.annule{opacity:.55}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+select,input,textarea{background:#0a0a0a;color:var(--ink);border:1px solid var(--line-2);border-radius:4px;padding:6px 7px;font:inherit;font-size:12px}
+textarea{width:100%;min-height:54px}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--warn)}
+button{background:transparent;color:var(--ink);border:1px solid var(--line-2);border-radius:4px;padding:6px 10px;font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--mut)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.mut{color:var(--mut)}.small{font-size:11px}
+.tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:3px;letter-spacing:.06em;text-transform:uppercase}
+.t-ok{background:rgba(34,197,94,.18);color:#86efac}.t-part{background:rgba(245,158,11,.18);color:#fcd34d}.t-vide{background:rgba(248,113,113,.18);color:#fca5a5}.t-ann{background:#222;color:var(--mut)}.t-man{background:rgba(147,197,253,.15);color:var(--blue)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+th{border-top:none;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut-2);font-weight:400}
+.tw{overflow-x:auto}
+.b-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.b-head .d{font-size:15px}
+.b-head .t{font-size:14px}
+.slot{display:inline-flex;gap:6px;align-items:center;background:#0b0b0b;border:1px solid var(--line-2);border-radius:4px;padding:3px 6px;margin:2px 4px 2px 0}
+.slot .x{cursor:pointer;color:var(--mut)}
+.free{color:var(--err)}
+.sent{background:#101810;border:1px solid #1f3a24;border-radius:6px;padding:8px 10px;margin-top:6px}
+.warnbox{background:#1d1607;border:1px solid #4a3708;border-radius:6px;padding:8px 10px;margin-top:6px;color:#fcd34d}
+.msg{min-height:1.2em;font-size:12px;line-height:1.5}.msg.ok{color:var(--ok)}.msg.ko{color:var(--err)}
+/* calendrier */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut-2);text-align:center;padding:4px}
+.cal .c{min-height:96px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px;display:flex;flex-direction:column;gap:3px}
+.cal .c.o{opacity:.35}.cal .c.today{border-color:var(--warn)}
+.cal .n{font-size:11px;color:var(--mut)}
+.chip{font-size:10.5px;line-height:1.3;border-radius:4px;padding:3px 5px;cursor:pointer;border-left:3px solid}
+.chip.ok{background:rgba(34,197,94,.12);border-color:var(--ok)}.chip.part{background:rgba(245,158,11,.12);border-color:var(--warn)}.chip.vide{background:rgba(248,113,113,.12);border-color:var(--err)}.chip.ann{background:#1a1a1a;border-color:#444;color:var(--mut);text-decoration:line-through}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--mut);margin:8px 0}
+.legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend .l1::before{background:var(--ok)}.legend .l2::before{background:var(--warn)}.legend .l3::before{background:var(--err)}.legend .l4::before{background:#444}
+/* modale */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow:auto}
+.modal .box{background:var(--panel-2);border:1px solid var(--line-2);border-radius:12px;padding:18px;width:min(900px,100%)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.grid2 label{display:flex;flex-direction:column;gap:4px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.stars{color:var(--warn);letter-spacing:1px}
+@media (max-width:700px){main{padding:14px 16px}header{padding:12px 16px}.cal .c{min-height:70px}.chip{font-size:9.5px}}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="index.html">&larr; Menu</a>
+  <span class="brand"><b>briffe</b><i>tools</i></span><span class="sub">gestion des extras</span>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<main id="app"><p class="mut">Chargement…</p></main>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="box" id="modal-box"></div></div>
+<datalist id="dl-extras"></datalist>
+
+<script src="briffe-auth.js" data-brique="extras"></script>
+<script>
+var D={besoins:[],prestataires:[],extras:[],postes:[]}, ROLE='', LEVEL='lecteur', TAB='calendrier', MONTH=null, FILTRE='a_combler', MSG={};
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function frD(d){ var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?m[3]+'/'+m[2]+'/'+m[1]:(d||''); }
+function frDT(iso){ if(!iso) return ''; var d=new Date(iso); return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear()+' à '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function jour(d){ var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/); if(!m) return ''; return ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'][new Date(d+'T12:00:00').getDay()]; }
+function today(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function canEdit(){ return ROLE==='equipe'&&(LEVEL==='editeur'||LEVEL==='admin'); }
+function isAdmin(){ return ROLE==='equipe'&&LEVEL==='admin'; }
+function presta(id){ return D.prestataires.find(function(p){ return p.id===id; })||null; }
+async function api(body){
+  var r=await fetch('/api/extras',{method:'POST',headers:BriffeAuth.headers({'Content-Type':'application/json'}),body:JSON.stringify(body)});
+  var j=await r.json().catch(function(){ return {error:'Réponse inattendue ('+r.status+')'}; });
+  if(!r.ok&&!j.error) j.error='Erreur '+r.status; return j;
+}
+async function reload(){ var j=await api({action:'data'}); if(j.error){ document.getElementById('app').innerHTML='<p class="msg ko">'+esc(j.error)+'</p>'; return; }
+  if(!ROLE&&j.role==='prestataire') TAB='demandes';
+  D=j; ROLE=j.role; LEVEL=j.level||'lecteur'; if(!D.prestataires) D.prestataires=[]; if(!D.extras) D.extras=[]; render(); }
+function setMsg(k,t,ok){ MSG[k]={t:t,ok:ok}; }
+function msgHtml(k){ var m=MSG[k]; return m?'<div class="msg '+(m.ok?'ok':'ko')+'">'+esc(m.t)+'</div>':''; }
+
+// état de remplissage d'un besoin
+function fill(b){
+  var tot=0, pv=0;
+  (b.postes||[]).forEach(function(p){ if(!p.nb_extra) return; tot+=p.nb_extra; var n=(p.pourvus!=null)?p.pourvus:(b.slots||[]).filter(function(s){ return s.poste===p.poste&&(s.nom||s.prenom); }).length; pv+=Math.min(n,p.nb_extra); });
+  var st=b.statut==='annule'||b.annule_pour_moi?'ann':(!tot?'ok':pv>=tot?'ok':pv>0?'part':'vide');
+  return {tot:tot,pv:pv,st:st};
+}
+function tagFill(f){ return f.st==='ann'?'<span class="tag t-ann">annulé</span>':f.st==='ok'?'<span class="tag t-ok">complet '+f.pv+'/'+f.tot+'</span>':f.st==='part'?'<span class="tag t-part">'+f.pv+'/'+f.tot+' pourvus</span>':'<span class="tag t-vide">à combler 0/'+f.tot+'</span>'; }
+
+function render(){
+  var tabs=ROLE==='prestataire'?[['demandes','Mes demandes'],['calendrier','Calendrier']]:[['calendrier','Calendrier'],['besoins','Besoins'],['prestataires','Prestataires'],['extras','Extras']];
+  if(!tabs.some(function(t){ return t[0]===TAB; })) TAB=tabs[0][0];
+  document.getElementById('tabs').innerHTML=tabs.map(function(t){ return '<button class="'+(t[0]===TAB?'on':'')+'" onclick="TAB=\''+t[0]+'\';render()">'+t[1]+'</button>'; }).join('');
+  var h='';
+  if(TAB==='calendrier') h=renderCal();
+  else if(TAB==='besoins') h=renderBesoins();
+  else if(TAB==='demandes') h=renderDemandes();
+  else if(TAB==='prestataires') h=renderPrestas();
+  else if(TAB==='extras') h=renderExtras();
+  document.getElementById('app').innerHTML=h;
+  document.getElementById('dl-extras').innerHTML=(D.extras||[]).filter(function(e){ return e.actif!==false; }).map(function(e){ return '<option value="'+esc([e.prenom,e.nom].filter(Boolean).join(' '))+'">'; }).join('');
+}
+
+/* ---------- Calendrier ---------- */
+function renderCal(){
+  if(!MONTH){ var t=new Date(); MONTH=[t.getFullYear(),t.getMonth()]; }
+  var y=MONTH[0], m=MONTH[1], first=new Date(y,m,1), start=new Date(y,m,1-((first.getDay()+6)%7));
+  var noms=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  var h='<div class="row" style="margin-bottom:8px"><button onclick="MONTH=[MONTH[1]?MONTH[0]:MONTH[0]-1,(MONTH[1]+11)%12];render()">&larr;</button><b style="font-size:15px;min-width:160px;text-align:center">'+noms[m]+' '+y+'</b><button onclick="MONTH=[MONTH[1]==11?MONTH[0]+1:MONTH[0],(MONTH[1]+1)%12];render()">&rarr;</button><button onclick="MONTH=null;render()">Aujourd\'hui</button><span class="sp"></span>'+(canEdit()?'<button class="primary" onclick="editBesoin()">+ Besoin manuel</button>':'')+'</div>';
+  h+='<div class="legend"><span class="l1">complet</span><span class="l2">partiellement pourvu</span><span class="l3">à combler</span><span class="l4">annulé</span></div>';
+  h+='<div class="cal">'+['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'].map(function(x){ return '<div class="h">'+x+'</div>'; }).join('');
+  var td=today();
+  for(var i=0;i<42;i++){
+    var d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i), ds=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+    if(i===35&&d.getMonth()!==m) break;
+    var bs=D.besoins.filter(function(b){ return b.date===ds&&fill(b).tot>0||b.date===ds&&b.statut==='annule'; });
+    h+='<div class="c'+(d.getMonth()!==m?' o':'')+(ds===td?' today':'')+'"><span class="n">'+d.getDate()+'</span>'+bs.map(function(b){ var f=fill(b);
+      return '<div class="chip '+f.st+'" onclick="openBesoin(\''+b.id+'\')" title="'+esc((b.client||b.titre||'')+' · '+f.pv+'/'+f.tot)+'">'+esc((b.reception_id?'R'+b.reception_id+' ':'')+(b.client||b.titre||'Besoin'))+' · '+f.pv+'/'+f.tot+'</div>'; }).join('')+'</div>';
+  }
+  return h+'</div>';
+}
+function openBesoin(id){ var b=D.besoins.find(function(x){ return x.id===id; }); if(!b) return;
+  document.getElementById('modal-box').innerHTML='<div class="row" style="margin-bottom:8px"><span class="sp"></span><button onclick="closeModal()">Fermer</button></div>'+(ROLE==='prestataire'?demandeCard(b):besoinCard(b));
+  document.getElementById('modal').style.display='flex'; MODAL_ID=id; }
+var MODAL_ID=null;
+function closeModal(){ document.getElementById('modal').style.display='none'; MODAL_ID=null; }
+function refreshModal(){ if(MODAL_ID) openBesoin(MODAL_ID); }
+
+/* ---------- Besoins (équipe) ---------- */
+function renderBesoins(){
+  var td=today(), list=D.besoins.slice().sort(function(a,b){ return (a.date||'').localeCompare(b.date||''); });
+  if(FILTRE==='a_combler') list=list.filter(function(b){ var f=fill(b); return b.date>=td&&(f.st==='vide'||f.st==='part'||b.a_notifier); });
+  else if(FILTRE==='a_venir') list=list.filter(function(b){ return b.date>=td; });
+  else if(FILTRE==='passes') list=list.filter(function(b){ return b.date<td; }).reverse();
+  var h='<div class="row" style="margin-bottom:12px"><select onchange="FILTRE=this.value;render()">'+[['a_combler','À combler ou à notifier'],['a_venir','Tous à venir'],['passes','Passés'],['tous','Tous']].map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===FILTRE?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select><span class="mut small">'+list.length+' besoin(s)</span><span class="sp"></span>'+(canEdit()?'<button class="primary" onclick="editBesoin()">+ Besoin manuel</button>':'')+'</div>';
+  if(!list.length) h+='<p class="mut">Aucun besoin dans cette vue. Les besoins arrivent automatiquement quand une préparation avec des extras est validée (« Valider et envoyer »), ou se créent ici à la main.</p>';
+  return h+list.map(besoinCard).join('');
+}
+function besoinCard(b){
+  var f=fill(b), ed=canEdit();
+  var h='<div class="card'+(b.statut==='annule'?' annule':'')+'" id="bc-'+b.id+'"><div class="b-head"><span class="d">'+esc(jour(b.date)+' '+frD(b.date))+'</span><span class="t"><b>'+esc(b.client||b.titre||'Besoin')+'</b>'+(b.titre&&b.client&&b.titre!==b.client?' · '+esc(b.titre):'')+'</span>'
+    +(b.reception_id?'<span class="mut small">R'+b.reception_id+(b.version>1?' · bon v'+b.version:'')+'</span>':'<span class="tag t-man">manuel</span>')+tagFill(f)+'<span class="sp"></span>'
+    +(ed?'<button onclick="editBesoin(\''+b.id+'\')">Modifier</button>'+(b.statut==='annule'?'<button onclick="act(\'besoin_reactiver\',\''+b.id+'\')">Réactiver</button>':'<button onclick="if(confirm(\'Annuler ce besoin ?\'))act(\'besoin_annuler\',\''+b.id+'\')">Annuler le besoin</button>'):'')+'</div>';
+  h+='<div class="mut small" style="margin:4px 0 8px">'+esc([b.lieu_nom,b.lieu].filter(Boolean).filter(function(x,i,a){ return a.indexOf(x)===i; }).join(' · ')||'lieu à préciser')+(b.convives?' · '+b.convives+' convives':'')+'</div>';
+  if(b.commentaire) h+='<div class="small" style="margin-bottom:8px">'+esc(b.commentaire)+'</div>';
+  h+='<div class="tw"><table><tr><th>Poste</th><th>Extras</th><th>Horaires</th><th>Internes</th><th>Positionnés</th></tr>';
+  (b.postes||[]).forEach(function(p){
+    var sl=(b.slots||[]).filter(function(s){ return s.poste===p.poste; });
+    var cells=sl.map(function(s){ var pr=presta(s.prestataire_id); return '<span class="slot">'+esc([s.prenom,s.nom].filter(Boolean).join(' '))+(pr?' <span class="mut small">('+esc(pr.nom)+')</span>':'')+(s.tel?' <span class="mut small">'+esc(s.tel)+'</span>':'')+(ed?'<span class="x" title="Retirer" onclick="delSlot(\''+b.id+'\',\''+s.id+'\')">×</span>':'')+'</span>'; }).join('');
+    var reste=Math.max(0,p.nb_extra-sl.length);
+    if(reste) cells+='<span class="free small">'+reste+' à pourvoir</span>'+(ed&&b.statut!=='annule'?' <button onclick="addSlotForm(\''+b.id+'\',\''+p.poste+'\')">+ nom</button>':'');
+    h+='<tr><td>'+esc(p.label)+'</td><td><b>'+p.nb_extra+'</b></td><td>'+esc((p.debut||'?')+' → '+(p.fin||'?'))+' <span class="mut small">('+String(p.duree).replace('.',',')+' h)</span></td><td class="small">'+(p.interne_nb?p.interne_nb+(p.interne_noms?' · '+esc(p.interne_noms):''):'—')+'</td><td>'+(p.nb_extra?cells:'—')+'<div id="sf-'+b.id+'-'+p.poste+'"></div></td></tr>';
+  });
+  h+='</table></div>';
+  // réponses des prestataires
+  var rep=b.reponses||{}, rk=Object.keys(rep);
+  if(rk.length) h+='<div class="small" style="margin-top:8px">'+rk.map(function(pid){ var pr=presta(pid); return '<b>'+esc(pr?pr.nom:'Prestataire')+'</b> : '+Object.keys(rep[pid]).map(function(po){ var x=rep[pid][po]; return esc((D.postes.find(function(y){ return y.id===po; })||{label:po}).label)+' '+(x.etat==='refuse'?'<span style="color:var(--err)">refusé</span>':'<span style="color:var(--ok)">accepté'+(x.nb?' ('+x.nb+')':'')+'</span>'); }).join(', '); }).join('<br>')+'</div>';
+  // envois
+  var dem=(b.demandes||[]), okDem=dem.filter(function(x){ return x.ok; });
+  var byP={}; okDem.forEach(function(x){ byP[x.prestataire_id]=x; });
+  Object.keys(byP).forEach(function(pid){ var x=byP[pid], pr=presta(pid);
+    var lib={demande:'Mail de demande',modification:'Mail de modification',annulation:"Mail d'annulation"}[x.type];
+    h+='<div class="sent small">'+lib+' envoyé le '+esc(frDT(x.at))+' à <b>'+esc(pr?pr.nom:'?')+'</b>'+(ed?' — <a href="#" onclick="envoyer(\''+b.id+'\',\''+pid+'\',\''+x.type+'\');return false" style="color:var(--ink)">renvoyer ?</a>':'')+'</div>';
+  });
+  var ko=dem.filter(function(x){ return !x.ok; }).slice(-1)[0];
+  if(ko&&(!okDem.length||ko.at>okDem[okDem.length-1].at)) h+='<div class="msg ko">Dernier envoi en échec ('+esc(frDT(ko.at))+') : '+esc(ko.message)+'</div>';
+  if(ed&&b.a_notifier&&okDem.length){
+    var dest=Object.keys(byP).filter(function(pid){ return byP[pid].type!=='annulation'; });
+    h+='<div class="warnbox small">Le besoin a changé depuis le dernier mail. '+dest.map(function(pid){ var pr=presta(pid); return '<button onclick="envoyer(\''+b.id+'\',\''+pid+'\',\''+(b.statut==='annule'?'annulation':'modification')+'\')">'+(b.statut==='annule'?"Envoyer l'annulation":'Envoyer la modification')+' à '+esc(pr?pr.nom:'?')+'</button>'; }).join(' ')+'</div>';
+  }
+  if(ed&&b.statut!=='annule'&&f.tot>0){
+    var dejà=Object.keys(byP);
+    var opts=D.prestataires.filter(function(p){ return p.actif!==false; }).map(function(p){ return '<option value="'+p.id+'">'+esc(p.nom)+(dejà.indexOf(p.id)>=0?' (déjà sollicité)':'')+(p.email?'':' — sans mail')+'</option>'; }).join('');
+    h+='<div class="row" style="margin-top:10px">'+(opts?'<select id="ps-'+b.id+'">'+opts+'</select><button class="primary" onclick="envoyer(\''+b.id+'\',document.getElementById(\'ps-'+b.id+'\').value,\'demande\')">Envoyer la demande</button>':'<span class="mut small">Ajoute un prestataire dans l\'onglet Prestataires pour pouvoir envoyer une demande.</span>')+'</div>';
+  }
+  h+=msgHtml(b.id);
+  if((b.historique||[]).length) h+='<details class="small mut" style="margin-top:8px"><summary>Historique</summary>'+b.historique.slice().reverse().map(function(x){ return esc(frDT(x.at)+' · '+x.by+' · '+x.texte); }).join('<br>')+'</details>';
+  return h+'</div>';
+}
+async function act(a,id){ var j=await api({action:a,id:id}); if(j.error) alert(j.error); await reload(); refreshModal(); }
+async function envoyer(id,pid,type){
+  var pr=presta(pid); if(!pr) return;
+  var lib={demande:'la demande',modification:'la modification',annulation:"l'annulation"}[type];
+  if(!confirm('Envoyer '+lib+' à '+pr.nom+' ('+(pr.email||'sans adresse')+') ?')) return;
+  setMsg(id,'Envoi en cours…',true); render(); refreshModal();
+  var j=await api({action:'envoyer',id:id,prestataire_id:pid,type:type});
+  setMsg(id,j.ok?(j.demande&&j.demande.message||'Envoyé'):(j.error||'Échec'),!!j.ok);
+  await reload(); refreshModal();
+}
+function addSlotForm(id,poste){
+  var el=document.getElementById('sf-'+id+'-'+poste); if(!el) return;
+  var po=D.prestataires.map(function(p){ return '<option value="'+p.id+'">'+esc(p.nom)+'</option>'; }).join('');
+  el.innerHTML='<div class="row" style="margin-top:6px"><input placeholder="Prénom Nom (liste des extras)" list="dl-extras" id="sn-'+id+poste+'" style="min-width:200px"><input placeholder="Tél." id="st-'+id+poste+'" style="width:110px"><select id="sp-'+id+poste+'"><option value="">Interne / direct</option>'+po+'</select><button class="primary" onclick="saveSlot(\''+id+'\',\''+poste+'\')">OK</button></div>';
+  document.getElementById('sn-'+id+poste).focus();
+}
+async function saveSlot(id,poste){
+  var v=(document.getElementById('sn-'+id+poste).value||'').trim(); if(!v) return;
+  var ex=(D.extras||[]).find(function(e){ return [e.prenom,e.nom].filter(Boolean).join(' ').toLowerCase()===v.toLowerCase(); });
+  var parts=v.split(/\s+/), prenom=ex?ex.prenom:parts.shift(), nom=ex?ex.nom:parts.join(' ');
+  var j=await api({action:'slot_set',id:id,slot:{poste:poste,prenom:prenom,nom:nom,tel:document.getElementById('st-'+id+poste).value||(ex&&ex.tel)||'',prestataire_id:document.getElementById('sp-'+id+poste).value||(ex&&ex.prestataire_id)||'',extra_id:ex?ex.id:''}});
+  if(j.error) alert(j.error); await reload(); refreshModal();
+}
+async function delSlot(id,sid){ if(!confirm('Retirer cette personne ?')) return; var j=await api({action:'slot_del',id:id,slot_id:sid}); if(j.error) alert(j.error); await reload(); refreshModal(); }
+
+// création / modification d'un besoin
+function editBesoin(id){
+  var b=id?D.besoins.find(function(x){ return x.id===id; }):{date:today(),postes:[{poste:'serveur',nb_extra:1,debut:'',duree:2.5}]};
+  var rows=(b.postes||[]).map(function(p,i){ return posteRow(p,i); }).join('');
+  document.getElementById('modal-box').innerHTML='<h2 style="margin-top:0">'+(id?'Modifier le besoin':'Nouveau besoin manuel')+'</h2>'
+   +'<div class="grid2"><label>Date<input type="date" id="eb-date" value="'+esc(b.date||'')+'"'+(b.source==='prepa'?' disabled':'')+'></label><label>Client<input id="eb-client" value="'+esc(b.client||'')+'"></label><label>Intitulé<input id="eb-titre" value="'+esc(b.titre||'')+'"></label><label>Convives<input type="number" id="eb-conv" value="'+esc(b.convives||'')+'"></label></div>'
+   +'<div class="grid2" style="margin-top:10px"><label>Lieu (nom)<input id="eb-lnom" value="'+esc(b.lieu_nom||'')+'"></label><label style="grid-column:span 2">Adresse<input id="eb-lieu" value="'+esc(b.lieu||'')+'"></label></div>'
+   +'<h2>Postes extras</h2><div class="tw"><table id="eb-postes"><tr><th>Poste</th><th>Nb extras</th><th>Début</th><th>Durée (h, min 2,5)</th><th></th></tr>'+rows+'</table></div><button onclick="addPosteRow()" style="margin-top:6px">+ poste</button>'
+   +'<h2>Précisions pour le prestataire</h2><textarea id="eb-cmt">'+esc(b.commentaire||'')+'</textarea>'
+   +(b.source==='prepa'?'<p class="mut small">Besoin issu de la préparation R'+b.reception_id+' : une nouvelle validation du bon le remettra à jour.</p>':'')
+   +'<div class="row" style="margin-top:12px"><button class="primary" onclick="saveBesoin('+(id?'\''+id+'\'':'null')+')">Enregistrer</button><button onclick="closeModal()">Annuler</button>'+(id&&b.source==='manuel'?'<span class="sp"></span><button onclick="if(confirm(\'Supprimer définitivement ce besoin ?\'))act(\'besoin_supprimer\',\''+id+'\').then(closeModal)">Supprimer</button>':'')+'</div><div class="msg ko" id="eb-err"></div>';
+  document.getElementById('modal').style.display='flex'; MODAL_ID=null;
+}
+function posteRow(p,i){ return '<tr><td><select class="eb-po">'+D.postes.map(function(x){ return '<option value="'+x.id+'"'+(x.id===p.poste?' selected':'')+'>'+esc(x.label)+'</option>'; }).join('')+'</select></td><td><input type="number" min="0" class="eb-nb" value="'+(p.nb_extra||0)+'" style="width:70px"></td><td><input type="time" class="eb-deb" value="'+esc(p.debut||'')+'"></td><td><input type="number" min="2.5" step="0.5" class="eb-dur" value="'+(p.duree||2.5)+'" style="width:80px"></td><td><button onclick="this.closest(\'tr\').remove()">×</button><input type="hidden" class="eb-int" value="'+(p.interne_nb||0)+'"><input type="hidden" class="eb-intn" value="'+esc(p.interne_noms||'')+'"></td></tr>'; }
+function addPosteRow(){ var t=document.getElementById('eb-postes'); var tr=document.createElement('tbody'); tr.innerHTML=posteRow({poste:'serveur',nb_extra:1,duree:2.5}); t.appendChild(tr.firstChild); }
+async function saveBesoin(id){
+  var postes=[].map.call(document.querySelectorAll('#eb-postes tr'),function(tr){ var po=tr.querySelector('.eb-po'); if(!po) return null; return {poste:po.value,nb_extra:+tr.querySelector('.eb-nb').value||0,debut:tr.querySelector('.eb-deb').value,duree:Math.max(2.5,+tr.querySelector('.eb-dur').value||2.5),interne_nb:+tr.querySelector('.eb-int').value||0,interne_noms:tr.querySelector('.eb-intn').value}; }).filter(Boolean);
+  var x={id:id||undefined,date:document.getElementById('eb-date').value,client:document.getElementById('eb-client').value,titre:document.getElementById('eb-titre').value,convives:document.getElementById('eb-conv').value,lieu_nom:document.getElementById('eb-lnom').value,lieu:document.getElementById('eb-lieu').value,commentaire:document.getElementById('eb-cmt').value,postes:postes};
+  var j=await api({action:'besoin_save',besoin:x}); if(j.error){ document.getElementById('eb-err').textContent=j.error; return; }
+  closeModal(); await reload(); if(j.besoin){ openBesoin(j.besoin.id); }
+}
+
+/* ---------- Vue prestataire ---------- */
+function renderDemandes(){
+  var td=today(), list=D.besoins.filter(function(b){ return b.date>=td; }), old=D.besoins.filter(function(b){ return b.date<td; });
+  var h='<p class="mut small">'+esc(D.prestataire?D.prestataire.nom:'')+' — demandes de personnel extra de BRIFFE. Pour chaque poste, indique si tu peux le pourvoir puis saisis le nom et le prénom des personnes positionnées.</p>';
+  if(!list.length) h+='<p class="mut">Aucune demande à venir.</p>';
+  h+=list.map(demandeCard).join('');
+  if(old.length) h+='<details><summary class="mut small">Demandes passées ('+old.length+')</summary>'+old.reverse().map(demandeCard).join('')+'</details>';
+  return h;
+}
+function demandeCard(b){
+  var f=fill(b), ann=b.annule_pour_moi||b.statut==='annule';
+  var h='<div class="card'+(ann?' annule':'')+'"><div class="b-head"><span class="d">'+esc(jour(b.date)+' '+frD(b.date))+'</span><span class="t"><b>'+esc(b.lieu_nom||b.client||'Prestation')+'</b></span>'+tagFill(f)+'</div>';
+  h+='<div class="mut small" style="margin:4px 0 8px">'+esc(b.lieu||'')+'</div>';
+  if(ann) h+='<div class="warnbox small">Demande annulée par BRIFFE.</div>';
+  h+='<div class="tw"><table><tr><th>Poste</th><th>Nombre</th><th>Horaires</th><th>Ta réponse</th><th>Tes extras positionnés</th></tr>';
+  b.postes.forEach(function(p){
+    var r=b.reponses[p.poste], sl=b.slots.filter(function(s){ return s.poste===p.poste; }), reste=Math.max(0,p.nb_extra-p.pourvus);
+    h+='<tr><td>'+esc(p.label)+'</td><td><b>'+p.nb_extra+'</b> <span class="mut small">('+p.pourvus+' pourvu'+(p.pourvus>1?'s':'')+')</span></td><td>'+esc((p.debut||'?')+' → '+(p.fin||'?'))+'</td><td>'
+      +(ann?'—':(r?(r.etat==='refuse'?'<span style="color:var(--err)">indisponible</span>':'<span style="color:var(--ok)">OK'+(r.nb?' pour '+r.nb:'')+'</span>')+' ':'')
+      +'<button onclick="repondre(\''+b.id+'\',\''+p.poste+'\',\'accepte\','+p.nb_extra+')">Je peux</button> <button onclick="repondre(\''+b.id+'\',\''+p.poste+'\',\'refuse\',0)">Indisponible</button>')+'</td><td>'
+      +sl.map(function(s){ return '<span class="slot">'+esc([s.prenom,s.nom].filter(Boolean).join(' '))+(s.tel?' <span class="mut small">'+esc(s.tel)+'</span>':'')+(ann?'':'<span class="x" onclick="delSlot(\''+b.id+'\',\''+s.id+'\')">×</span>')+'</span>'; }).join('')
+      +(!ann&&reste?'<div class="row" style="margin-top:4px"><input placeholder="Prénom" id="pp-'+b.id+p.poste+'" style="width:110px"><input placeholder="Nom" id="pn-'+b.id+p.poste+'" style="width:120px"><input placeholder="Tél." id="pt-'+b.id+p.poste+'" style="width:110px"><button class="primary" onclick="prestaSlot(\''+b.id+'\',\''+p.poste+'\')">Ajouter</button></div>':'')+'</td></tr>';
+  });
+  return h+'</table></div>'+msgHtml(b.id)+'</div>';
+}
+async function repondre(id,poste,etat,nb){ if(etat==='accepte'){ var v=prompt('Combien de personnes peux-tu positionner sur ce poste ?',String(nb)); if(v===null) return; nb=parseInt(v,10)||0; }
+  var j=await api({action:'repondre',id:id,poste:poste,etat:etat,nb:nb}); if(j.error) alert(j.error); await reload(); refreshModal(); }
+async function prestaSlot(id,poste){ var pr=document.getElementById('pp-'+id+poste).value, nm=document.getElementById('pn-'+id+poste).value, tl=document.getElementById('pt-'+id+poste).value;
+  if(!pr&&!nm) return; var j=await api({action:'slot_set',id:id,slot:{poste:poste,prenom:pr,nom:nm,tel:tl}}); if(j.error) alert(j.error); await reload(); refreshModal(); }
+
+/* ---------- Prestataires ---------- */
+function renderPrestas(){
+  var ed=canEdit();
+  var h='<p class="mut small">Agences d\'intérim, sociétés de service, indépendants. Les mails de demande partent par Sextan : une adresse inconnue de Sextan y est ajoutée automatiquement en fiche personnel « EXTRAS · nom ».</p>';
+  h+='<div class="card tw"><table><tr><th>Nom</th><th>Type</th><th>Contact</th><th>Mail</th><th>Téléphone</th><th>Accès briffetools</th><th></th></tr>';
+  D.prestataires.forEach(function(p){ h+='<tr'+(p.actif===false?' style="opacity:.5"':'')+'><td><b>'+esc(p.nom)+'</b>'+(p.notes?'<div class="mut small">'+esc(p.notes)+'</div>':'')+'</td><td>'+esc(p.type||'')+'</td><td>'+esc(p.contact||'')+'</td><td>'+esc(p.email||'')+'</td><td>'+esc(p.tel||'')+'</td><td>'+(p.acces_login?'<span class="small">'+esc(p.acces_login)+'</span>':(isAdmin()?'<button onclick="acces(\''+p.id+'\')">Créer l\'accès</button>':'<span class="mut small">—</span>'))+'</td><td>'+(ed?'<button onclick="editPresta(\''+p.id+'\')">Modifier</button>':'')+'</td></tr>'; });
+  h+='</table>'+(D.prestataires.length?'':'<p class="mut">Aucun prestataire pour l\'instant.</p>')+'</div>'+msgHtml('presta');
+  if(ed) h+='<button class="primary" onclick="editPresta()">+ Prestataire</button>';
+  return h;
+}
+function editPresta(id){
+  var p=id?presta(id):{actif:true,type:'Agence intérim'};
+  var f=function(k,l,t){ return '<label>'+l+'<input id="ep-'+k+'" type="'+(t||'text')+'" value="'+esc(p[k]||'')+'"></label>'; };
+  document.getElementById('modal-box').innerHTML='<h2 style="margin-top:0">'+(id?'Modifier le prestataire':'Nouveau prestataire')+'</h2><div class="grid2">'+f('nom','Nom')+'<label>Type<select id="ep-type">'+['Agence intérim','Société de service','Indépendant','Autre'].map(function(t){ return '<option'+(t===p.type?' selected':'')+'>'+t+'</option>'; }).join('')+'</select></label>'+f('contact','Contact')+f('email','Mail','email')+f('tel','Téléphone')+f('adresse','Adresse')+'</div>'
+   +'<label class="small mut" style="display:block;margin-top:10px">Notes</label><textarea id="ep-notes">'+esc(p.notes||'')+'</textarea>'
+   +'<label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="ep-actif"'+(p.actif!==false?' checked':'')+'> actif</label>'
+   +'<div class="row" style="margin-top:12px"><button class="primary" onclick="savePresta('+(id?'\''+id+'\'':'null')+')">Enregistrer</button><button onclick="closeModal()">Annuler</button>'+(id?'<span class="sp"></span><button onclick="if(confirm(\'Supprimer ce prestataire ?\'))delPresta(\''+id+'\')">Supprimer</button>':'')+'</div><div class="msg ko" id="ep-err"></div>';
+  document.getElementById('modal').style.display='flex'; MODAL_ID=null;
+}
+async function savePresta(id){ var x={id:id||undefined}; ['nom','type','contact','email','tel','adresse','notes'].forEach(function(k){ x[k]=document.getElementById('ep-'+k).value; }); x.actif=document.getElementById('ep-actif').checked;
+  var j=await api({action:'prestataire_save',prestataire:x}); if(j.error){ document.getElementById('ep-err').textContent=j.error; return; } closeModal(); reload(); }
+async function delPresta(id){ var j=await api({action:'prestataire_del',id:id}); if(j.error) alert(j.error); closeModal(); reload(); }
+async function acces(pid){ var p=presta(pid); var login=prompt('Identifiant de connexion pour '+p.nom+' :',(p.nom||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'.').replace(/^\.|\.$/g,'')); if(!login) return;
+  var j=await api({action:'acces_prestataire',prestataire_id:pid,login:login}); if(j.error){ alert(j.error); return; }
+  setMsg('presta','Accès créé pour '+p.nom+' — identifiant : '+j.login+' · mot de passe provisoire : '+j.password+' (à changer à la première connexion ; il ne voit que la brique Extras et ses propres demandes). Adresse : '+location.origin+'/briffe-extras.html',true); reload(); }
+
+/* ---------- Extras (personnes) ---------- */
+var EXQ='';
+function stars(n){ n=Math.round(+n||0); return '<span class="stars">'+'★'.repeat(n)+'<span style="color:#333">'+'★'.repeat(5-n)+'</span></span>'; }
+function renderExtras(){
+  var ed=canEdit(), q=EXQ.toLowerCase();
+  var list=(D.extras||[]).filter(function(e){ return !q||JSON.stringify([e.nom,e.prenom,e.zone,e.postes,e.tel]).toLowerCase().indexOf(q)>=0; }).sort(function(a,b){ return (a.nom||'').localeCompare(b.nom||''); });
+  var h='<div class="row" style="margin-bottom:10px"><input placeholder="Rechercher (nom, zone, poste…)" value="'+esc(EXQ)+'" oninput="EXQ=this.value;var c=this.selectionStart;render();var i=document.querySelector(\'#app input\');i.focus();i.setSelectionRange(c,c)" style="min-width:260px"><span class="mut small">'+list.length+' extra(s) — évaluations visibles par l\'équipe BRIFFE uniquement</span><span class="sp"></span>'+(ed?'<button class="primary" onclick="editExtra()">+ Extra</button>':'')+(isAdmin()?'<label class="small"><button onclick="document.getElementById(\'imp\').click()">Importer CSV</button><input type="file" id="imp" accept=".csv,.txt" style="display:none" onchange="importCsv(this.files[0])"></label>':'')+'</div>';
+  h+='<div class="card tw"><table><tr><th>Nom</th><th>Postes</th><th>Note</th><th>Évaluation</th><th>Véhiculé</th><th>Zone</th><th>Coordonnées</th><th></th></tr>';
+  list.forEach(function(e){ var pr=presta(e.prestataire_id); h+='<tr'+(e.actif===false?' style="opacity:.5"':'')+'><td><b>'+esc([e.prenom,e.nom].filter(Boolean).join(' '))+'</b>'+(pr?'<div class="mut small">'+esc(pr.nom)+'</div>':'')+'</td><td class="small">'+esc((e.postes||[]).map(function(p){ return (D.postes.find(function(y){ return y.id===p; })||{label:p}).label; }).join(', '))+'</td><td>'+stars(e.note)+'</td><td class="small" style="max-width:280px">'+esc(e.evaluation||'')+'</td><td>'+(e.vehicule?'oui':'non')+'</td><td>'+esc(e.zone||'')+'</td><td class="small">'+esc([e.tel,e.email].filter(Boolean).join(' · '))+'</td><td>'+(ed?'<button onclick="editExtra(\''+e.id+'\')">Modifier</button>':'')+'</td></tr>'; });
+  h+='</table>'+(list.length?'':'<p class="mut">Aucun extra.</p>')+'</div>'+msgHtml('extras');
+  return h;
+}
+function editExtra(id){
+  var e=id?D.extras.find(function(x){ return x.id===id; }):{actif:true,zone:'Métropole',note:3,postes:['serveur']};
+  var f=function(k,l,t){ return '<label>'+l+'<input id="ee-'+k+'" type="'+(t||'text')+'" value="'+esc(e[k]||'')+'"></label>'; };
+  document.getElementById('modal-box').innerHTML='<h2 style="margin-top:0">'+(id?'Modifier l\'extra':'Nouvel extra')+'</h2><div class="grid2">'+f('prenom','Prénom')+f('nom','Nom')+f('tel','Téléphone')+f('email','Mail','email')
+   +'<label>Zone<select id="ee-zone">'+['Métropole','Région','Métropole + région'].map(function(t){ return '<option'+(t===e.zone?' selected':'')+'>'+t+'</option>'; }).join('')+'</select></label>'
+   +'<label>Note (0 à 5)<input type="number" min="0" max="5" id="ee-note" value="'+(e.note||0)+'"></label>'
+   +'<label>Prestataire / agence<select id="ee-presta"><option value="">Direct</option>'+D.prestataires.map(function(p){ return '<option value="'+p.id+'"'+(p.id===e.prestataire_id?' selected':'')+'>'+esc(p.nom)+'</option>'; }).join('')+'</select></label></div>'
+   +'<div class="row small" style="margin-top:10px">Postes : '+D.postes.map(function(p){ return '<label><input type="checkbox" class="ee-po" value="'+p.id+'"'+((e.postes||[]).indexOf(p.id)>=0?' checked':'')+'> '+esc(p.label)+'</label>'; }).join(' ')+'</div>'
+   +'<div class="row small" style="margin-top:6px"><label><input type="checkbox" id="ee-veh"'+(e.vehicule?' checked':'')+'> véhiculé</label><label><input type="checkbox" id="ee-actif"'+(e.actif!==false?' checked':'')+'> actif</label></div>'
+   +'<label class="small mut" style="display:block;margin-top:10px">Évaluation interne (jamais visible des prestataires)</label><textarea id="ee-evaluation">'+esc(e.evaluation||'')+'</textarea>'
+   +'<div class="row" style="margin-top:12px"><button class="primary" onclick="saveExtra('+(id?'\''+id+'\'':'null')+')">Enregistrer</button><button onclick="closeModal()">Annuler</button>'+(id?'<span class="sp"></span><button onclick="if(confirm(\'Supprimer cet extra ?\'))delExtra(\''+id+'\')">Supprimer</button>':'')+'</div><div class="msg ko" id="ee-err"></div>';
+  document.getElementById('modal').style.display='flex'; MODAL_ID=null;
+}
+async function saveExtra(id){ var x={id:id||undefined}; ['prenom','nom','tel','email','zone','note','evaluation'].forEach(function(k){ x[k]=document.getElementById('ee-'+k).value; });
+  x.prestataire_id=document.getElementById('ee-presta').value; x.vehicule=document.getElementById('ee-veh').checked; x.actif=document.getElementById('ee-actif').checked;
+  x.postes=[].map.call(document.querySelectorAll('.ee-po:checked'),function(c){ return c.value; });
+  var j=await api({action:'extra_save',extra:x}); if(j.error){ document.getElementById('ee-err').textContent=j.error; return; } closeModal(); reload(); }
+async function delExtra(id){ var j=await api({action:'extra_del',id:id}); if(j.error) alert(j.error); closeModal(); reload(); }
+// CSV : en-têtes nom;prenom;tel;email;zone;vehicule;note;evaluation;postes (postes séparés par « , » : serveur, mh, commis, cuisinier, chef)
+async function importCsv(file){ if(!file) return; var t=await file.text(); var lines=t.split(/\r?\n/).filter(function(l){ return l.trim(); }); if(lines.length<2) return;
+  var sep=lines[0].indexOf(';')>=0?';':','; var hd=lines[0].split(sep).map(function(x){ return x.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); });
+  var rows=lines.slice(1).map(function(l){ var c=l.split(sep), o={}; hd.forEach(function(h,i){ o[h]=(c[i]||'').trim(); }); o.vehicule=/^(o|oui|y|yes|1|x)/i.test(o.vehicule||''); if(o.postes) o.postes=o.postes.split(/[,|/]/).map(function(x){ return x.trim().toLowerCase(); }); return o; });
+  var j=await api({action:'extras_import',extras:rows}); setMsg('extras',j.error||((j.count||0)+' extra(s) importé(s) ou mis à jour.'),!j.error); reload(); }
+
+BriffeAuth.ready.then(reload);
+</script>
+</body>
+</html>

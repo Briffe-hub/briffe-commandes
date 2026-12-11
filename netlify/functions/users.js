@@ -97,7 +97,8 @@ exports.handler = async function (event) {
       const u = Object.assign({
         id: crypto.randomBytes(8).toString("hex"),
         login, name: String(body.name || "").trim().slice(0, 80) || login,
-        role: isAdmin ? "admin" : "lecteur", is_admin: isAdmin, perms, active: true, must_change: true, ver: 1, created: now(), updated: now(), created_by: me.login
+        role: isAdmin ? "admin" : "lecteur", is_admin: isAdmin, perms, active: true, must_change: true, ver: 1,
+        prestataire_id: body.prestataire_id ? String(body.prestataire_id).slice(0, 40) : null, created: now(), updated: now(), created_by: me.login
       }, U.hashPassword(body.password));
       store.users.push(u);
       await U.saveStore(store);
@@ -123,6 +124,7 @@ exports.handler = async function (event) {
         u.is_admin = want; u.role = want ? "admin" : "lecteur";
       }
       if (body.perms !== undefined) u.perms = U.cleanPerms(body.perms);
+      if (body.prestataire_id !== undefined) u.prestataire_id = body.prestataire_id ? String(body.prestataire_id).slice(0, 40) : null;
       if (body.active !== undefined) {
         const act = !!body.active;
         if (!act && self) return json(400, { error: "Tu ne peux pas désactiver ton propre compte." });

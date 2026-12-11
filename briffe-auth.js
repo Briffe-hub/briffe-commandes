@@ -9,7 +9,7 @@
   var cur = document.currentScript;
   var BRIQUE = (cur && cur.getAttribute('data-brique')) || '';
   var MENU = cur && cur.hasAttribute('data-menu');
-  var LABELS = { commandes: "Commandes appels d'offre", pdf: 'Signature & cachet', prepa: 'Préparation prestation', liens: 'Menu de liens (QR)', cartels: 'Cartels allergènes', prix: 'Prix fournisseurs' };
+  var LABELS = { commandes: "Commandes appels d'offre", pdf: 'Signature & cachet', prepa: 'Préparation prestation', liens: 'Menu de liens (QR)', cartels: 'Cartels allergènes', prix: 'Prix fournisseurs', extras: 'Gestion des extras' };
   var RANK = ['aucun', 'lecteur', 'editeur', 'admin'];
   var A = window.BriffeAuth = {
     brique: BRIQUE, me: null, level: 'aucun', ready: null,

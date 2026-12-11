@@ -39,6 +39,13 @@
 # --- Sous-domaine du menu (QR carte de visite) : tout menu.briffe.me -> page publique ---
 # (Prérequis : ajouter menu.briffe.me comme domaine du site dans Netlify.)
 [[redirects]]
+  from = "/api/extras"
+  to = "/.netlify/functions/extras"
+  status = 200
+
+# --- Sous-domaine du menu (QR carte de visite) : tout menu.briffe.me -> page publique ---
+# (Prérequis : ajouter menu.briffe.me comme domaine du site dans Netlify.)
+[[redirects]]
   from = "https://menu.briffe.me/*"
   to = "/briffe-liens.html"
   status = 200
