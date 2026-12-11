@@ -81,6 +81,7 @@ th{border-top:none;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
 <datalist id="dl-extras"></datalist>
 
 <script src="briffe-auth.js" data-brique="extras"></script>
+<script src="briffe-adresse.js"></script>
 <script>
 var D={besoins:[],prestataires:[],extras:[],postes:[]}, ROLE='', LEVEL='lecteur', TAB='calendrier', MONTH=null, FILTRE='a_combler', MSG={};
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -232,12 +233,13 @@ function editBesoin(id){
   var rows=(b.postes||[]).map(function(p,i){ return posteRow(p,i); }).join('');
   document.getElementById('modal-box').innerHTML='<h2 style="margin-top:0">'+(id?'Modifier le besoin':'Nouveau besoin manuel')+'</h2>'
    +'<div class="grid2"><label>Date<input type="date" id="eb-date" value="'+esc(b.date||'')+'"'+(b.source==='prepa'?' disabled':'')+'></label><label>Client<input id="eb-client" value="'+esc(b.client||'')+'"></label><label>Intitulé<input id="eb-titre" value="'+esc(b.titre||'')+'"></label><label>Convives<input type="number" id="eb-conv" value="'+esc(b.convives||'')+'"></label></div>'
-   +'<div class="grid2" style="margin-top:10px"><label>Lieu (nom)<input id="eb-lnom" value="'+esc(b.lieu_nom||'')+'"></label><label style="grid-column:span 2">Adresse<input id="eb-lieu" value="'+esc(b.lieu||'')+'"></label></div>'
+   +'<div class="grid2" style="margin-top:10px"><label>Lieu (nom)<input id="eb-lnom" value="'+esc(b.lieu_nom||'')+'"></label><label style="grid-column:span 2">Adresse (recherche Base Adresse Nationale, texte libre accepté)<input id="eb-lieu" placeholder="ex. 5 rue Anatole France Saint-Nicolas" value="'+esc(b.lieu||'')+'"></label></div>'
    +'<h2>Postes extras</h2><div class="tw"><table id="eb-postes"><tr><th>Poste</th><th>Nb extras</th><th>Début</th><th>Durée (h, min 2,5)</th><th></th></tr>'+rows+'</table></div><button onclick="addPosteRow()" style="margin-top:6px">+ poste</button>'
    +'<h2>Précisions pour le prestataire</h2><textarea id="eb-cmt">'+esc(b.commentaire||'')+'</textarea>'
    +(b.source==='prepa'?'<p class="mut small">Besoin issu de la préparation R'+b.reception_id+' : une nouvelle validation du bon le remettra à jour.</p>':'')
    +'<div class="row" style="margin-top:12px"><button class="primary" onclick="saveBesoin('+(id?'\''+id+'\'':'null')+')">Enregistrer</button><button onclick="closeModal()">Annuler</button>'+(id&&b.source==='manuel'?'<span class="sp"></span><button onclick="if(confirm(\'Supprimer définitivement ce besoin ?\'))act(\'besoin_supprimer\',\''+id+'\').then(closeModal)">Supprimer</button>':'')+'</div><div class="msg ko" id="eb-err"></div>';
   document.getElementById('modal').style.display='flex'; MODAL_ID=null;
+  if(window.BriffeAdresse) BriffeAdresse.attach(document.getElementById('eb-lieu'));
 }
 function posteRow(p,i){ return '<tr><td><select class="eb-po">'+D.postes.map(function(x){ return '<option value="'+x.id+'"'+(x.id===p.poste?' selected':'')+'>'+esc(x.label)+'</option>'; }).join('')+'</select></td><td><input type="number" min="0" class="eb-nb" value="'+(p.nb_extra||0)+'" style="width:70px"></td><td><input type="time" class="eb-deb" value="'+esc(p.debut||'')+'"></td><td><input type="number" min="2.5" step="0.5" class="eb-dur" value="'+(p.duree||2.5)+'" style="width:80px"></td><td><button onclick="this.closest(\'tr\').remove()">×</button><input type="hidden" class="eb-int" value="'+(p.interne_nb||0)+'"><input type="hidden" class="eb-intn" value="'+esc(p.interne_noms||'')+'"></td></tr>'; }
 function addPosteRow(){ var t=document.getElementById('eb-postes'); var tr=document.createElement('tbody'); tr.innerHTML=posteRow({poste:'serveur',nb_extra:1,duree:2.5}); t.appendChild(tr.firstChild); }
@@ -296,6 +298,7 @@ function editPresta(id){
    +'<label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="ep-actif"'+(p.actif!==false?' checked':'')+'> actif</label>'
    +'<div class="row" style="margin-top:12px"><button class="primary" onclick="savePresta('+(id?'\''+id+'\'':'null')+')">Enregistrer</button><button onclick="closeModal()">Annuler</button>'+(id?'<span class="sp"></span><button onclick="if(confirm(\'Supprimer ce prestataire ?\'))delPresta(\''+id+'\')">Supprimer</button>':'')+'</div><div class="msg ko" id="ep-err"></div>';
   document.getElementById('modal').style.display='flex'; MODAL_ID=null;
+  if(window.BriffeAdresse) BriffeAdresse.attach(document.getElementById('ep-adresse'));
 }
 async function savePresta(id){ var x={id:id||undefined}; ['nom','type','contact','email','tel','adresse','notes'].forEach(function(k){ x[k]=document.getElementById('ep-'+k).value; }); x.actif=document.getElementById('ep-actif').checked;
   var j=await api({action:'prestataire_save',prestataire:x}); if(j.error){ document.getElementById('ep-err').textContent=j.error; return; } closeModal(); reload(); }

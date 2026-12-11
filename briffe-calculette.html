@@ -553,7 +553,7 @@ function banSuggest(){
   if(_banT) clearTimeout(_banT);
   if(q.length<3){ drop.className='addr-drop'; drop.innerHTML=''; return; }
   _banT=setTimeout(function(){
-    fetch('https://api-adresse.data.gouv.fr/search/?limit=5&q='+encodeURIComponent(q))
+    fetch('https://data.geopf.fr/geocodage/search?autocomplete=1&limit=5&q='+encodeURIComponent(q)).then(function(r){ if(!r.ok) throw 0; return r; }).catch(function(){ return fetch('https://api-adresse.data.gouv.fr/search/?limit=5&q='+encodeURIComponent(q)); })
       .then(function(r){return r.json();})
       .then(function(d){
         var feats=(d&&d.features)||[];
