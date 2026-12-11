@@ -65,7 +65,7 @@ th{border-top:none;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
 .modal .box{box-shadow:0 20px 60px rgba(0,0,0,.18);background:var(--panel-2);border:1px solid var(--line-2);border-radius:12px;padding:18px;width:min(900px,100%)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .grid2 label{display:flex;flex-direction:column;gap:4px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
-.pf{font-weight:500;min-width:18px;text-align:center}.pf-A{background:#e0e7ff;color:#3730a3}.pf-B{background:#dcfce7;color:#166534}.pf-C{background:#fef3c7;color:#92400e}.pf-D{background:#fce7f3;color:#9d174d}
+.pf{font-weight:500;min-width:18px;text-align:center}.pf-A{background:#e0e7ff;color:#3730a3}.pf-B{background:#dcfce7;color:#166534}.pf-C{background:#fef3c7;color:#92400e}.pf-D{background:#fce7f3;color:#9d174d}.pf-F{background:#921B21;color:#fff}.bl-F{color:#921B21}
 .stars{color:#d97706;letter-spacing:1px}
 @media (max-width:700px){main{padding:14px 16px}header{padding:12px 16px}.cal .c{min-height:70px}.chip{font-size:9.5px}}
 </style>
@@ -124,7 +124,7 @@ function render(){
   else if(TAB==='prestataires') h=renderPrestas();
   else if(TAB==='extras') h=renderExtras();
   document.getElementById('app').innerHTML=h;
-  document.getElementById('dl-extras').innerHTML=(D.extras||[]).filter(function(e){ return e.actif!==false; }).map(function(e){ return '<option value="'+esc(extraLabel(e))+'">'; }).join('');
+  document.getElementById('dl-extras').innerHTML=(D.extras||[]).filter(function(e){ return e.actif!==false&&!isF(e); }).map(function(e){ return '<option value="'+esc(extraLabel(e))+'">'; }).join('');
 }
 
 /* ---------- Calendrier ---------- */
@@ -172,7 +172,7 @@ function besoinCard(b){
   h+='<div class="tw"><table><tr><th>Poste</th><th>Extras</th><th>Horaires</th><th>Internes</th><th>Positionnés</th></tr>';
   (b.postes||[]).forEach(function(p){
     var sl=(b.slots||[]).filter(function(s){ return s.poste===p.poste; });
-    var cells=sl.map(function(s){ var pr=presta(s.prestataire_id); return '<span class="slot">'+esc([s.prenom,s.nom].filter(Boolean).join(' '))+(pr?' <span class="mut small">('+esc(pr.nom)+')</span>':'')+(s.tel?' <span class="mut small">'+esc(s.tel)+'</span>':'')+(ed?'<span class="x" title="Retirer" onclick="delSlot(\''+b.id+'\',\''+s.id+'\')">×</span>':'')+'</span>'; }).join('');
+    var cells=sl.map(function(s){ var pr=presta(s.prestataire_id); var fx=ed&&extraF(s); return '<span class="slot"'+(fx?' style="border-color:#921B21"':'')+'>'+(fx?'<span class="tag pf pf-F" title="Ne pas positionner">F</span> <span class="bl-F">':'')+esc([s.prenom,s.nom].filter(Boolean).join(' '))+(fx?'</span>':'')+(pr?' <span class="mut small">('+esc(pr.nom)+')</span>':'')+(s.tel?' <span class="mut small">'+esc(s.tel)+'</span>':'')+(ed?'<span class="x" title="Retirer" onclick="delSlot(\''+b.id+'\',\''+s.id+'\')">×</span>':'')+'</span>'; }).join('');
     var reste=Math.max(0,p.nb_extra-sl.length);
     if(reste) cells+='<span class="free small">'+reste+' à pourvoir</span>'+(ed&&b.statut!=='annule'?' <button onclick="addSlotForm(\''+b.id+'\',\''+p.poste+'\')">+ nom</button>':'');
     h+='<tr><td>'+esc(p.label)+'</td><td><b>'+p.nb_extra+'</b></td><td>'+esc((p.debut||'?')+' → '+(p.fin||'?'))+' <span class="mut small">('+String(p.duree).replace('.',',')+' h)</span></td><td class="small">'+(p.interne_nb?p.interne_nb+(p.interne_noms?' · '+esc(p.interne_noms):''):'—')+'</td><td>'+(p.nb_extra?cells:'—')+'<div id="sf-'+b.id+'-'+p.poste+'"></div></td></tr>';
@@ -222,7 +222,8 @@ function addSlotForm(id,poste){
 async function saveSlot(id,poste){
   var v=(document.getElementById('sn-'+id+poste).value||'').trim(); if(!v) return;
   var ex=(D.extras||[]).find(function(e){ var l=v.toLowerCase(); return extraLabel(e).toLowerCase()===l||[e.prenom,e.nom].filter(Boolean).join(' ').toLowerCase()===l; });
-  v=v.replace(/\s*\([A-D/]+\)\s*$/,'');
+  if(isF(ex)){ alert(extraLabel(ex)+' est en catégorie F : ne pas positionner.'); return; }
+  v=v.replace(/\s*\([A-DF/]+\)\s*$/,'');
   var parts=v.split(/\s+/), prenom=ex?ex.prenom:parts.shift(), nom=ex?ex.nom:parts.join(' ');
   var j=await api({action:'slot_set',id:id,slot:{poste:poste,prenom:prenom,nom:nom,tel:document.getElementById('st-'+id+poste).value||(ex&&ex.tel)||'',prestataire_id:document.getElementById('sp-'+id+poste).value||(ex&&ex.prestataire_id)||'',extra_id:ex?ex.id:''}});
   if(j.error) alert(j.error); await reload(); refreshModal();
@@ -315,7 +316,11 @@ var EXQ='';
 var PROFILS=[['A','Exécutant','Efficace, sérieux et appliqué. Pour des tâches précises demandant rigueur et efficacité. Besoin d’être supervisé.'],
   ['B','Polyvalent autonome','Polyvalent et capable de gérer son poste sans supervision constante.'],
   ['C','Référent','Expérimenté, autonome, capable de gérer un pôle et de prendre des initiatives.'],
-  ['D','Premium','Maîtrise les codes du service : présentation professionnelle, posture, discrétion, expression et savoir-être.']];
+  ['D','Premium','Maîtrise les codes du service : présentation professionnelle, posture, discrétion, expression et savoir-être.'],
+  ['F','Ne pas positionner','Extra à ne plus positionner sur nos prestations (absent de la liste de saisie, positionnement refusé).']];
+function isF(e){ return !!e&&(e.profil||[]).indexOf('F')>=0; }
+function normN(x){ return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(); }
+function extraF(s){ var n=normN([s.prenom,s.nom].filter(Boolean).join(' ')), n2=normN([s.nom,s.prenom].filter(Boolean).join(' ')); return (D.extras||[]).find(function(e){ if(!isF(e)) return false; if(s.extra_id&&e.id===s.extra_id) return true; var k=normN([e.prenom,e.nom].filter(Boolean).join(' ')); return k&&(k===n||k===n2); }); }
 function profBadges(l){ l=l||[]; if(!l.length) return '<span class="mut small">—</span>'; return l.map(function(c){ var p=PROFILS.find(function(x){ return x[0]===c; })||[c,c,'']; return '<span class="tag pf pf-'+c+'" title="'+esc(p[0]+' – '+p[1]+' : '+p[2])+'">'+c+'</span>'; }).join(' '); }
 function extraLabel(e){ return [e.prenom,e.nom].filter(Boolean).join(' ')+((e.profil||[]).length?' ('+e.profil.join('/')+')':''); }
 var PFILTRE='';
@@ -323,12 +328,12 @@ function renderExtras(){
   var ed=canEdit(), q=EXQ.toLowerCase();
   var list=(D.extras||[]).filter(function(e){ return (!q||JSON.stringify([e.nom,e.prenom,e.zone,e.specialites,e.evaluation,e.tel]).toLowerCase().indexOf(q)>=0)&&(!PFILTRE||(e.profil||[]).indexOf(PFILTRE)>=0); })
     .sort(function(a,b){ return ((a.nom||a.prenom||'')).localeCompare(b.nom||b.prenom||''); });
-  var h='<div class="card small" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">'+PROFILS.map(function(p){ return '<div><span class="tag pf pf-'+p[0]+'">'+p[0]+'</span> <b>'+esc(p[1])+'</b><div class="mut" style="margin-top:3px">'+esc(p[2])+'</div></div>'; }).join('')+'<div class="mut">Un extra peut cumuler plusieurs profils (ex. B/C ou B/D).</div></div>';
+  var h='<div class="card small" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">'+PROFILS.map(function(p){ return '<div><span class="tag pf pf-'+p[0]+'">'+p[0]+'</span> <b>'+esc(p[1])+'</b><div class="mut" style="margin-top:3px">'+esc(p[2])+'</div></div>'; }).join('')+'<div class="mut">Un extra peut cumuler plusieurs profils (ex. B/C ou B/D). F l’emporte sur les autres.</div></div>';
   h+='<div class="row" style="margin-bottom:10px"><input placeholder="Rechercher (nom, spécialité, commentaire…)" value="'+esc(EXQ)+'" oninput="EXQ=this.value;var c=this.selectionStart;render();var i=document.getElementById(\'exq\');i.focus();i.setSelectionRange(c,c)" id="exq" style="min-width:260px">'
     +'<select onchange="PFILTRE=this.value;render()"><option value="">Tous profils</option>'+PROFILS.map(function(p){ return '<option value="'+p[0]+'"'+(PFILTRE===p[0]?' selected':'')+'>'+p[0]+' – '+p[1]+'</option>'; }).join('')+'</select>'
     +'<span class="mut small">'+list.length+' extra(s) — profils et commentaires visibles par l\'équipe BRIFFE uniquement</span><span class="sp"></span>'+(ed?'<button class="primary" onclick="editExtra()">+ Extra</button>':'')+(isAdmin()?'<button onclick="document.getElementById(\'imp\').click()">Importer CSV</button><input type="file" id="imp" accept=".csv,.txt" style="display:none" onchange="importCsv(this.files[0])">':'')+'</div>';
   h+='<div class="card tw"><table><tr><th>Nom</th><th>Profil</th><th>Spécialités</th><th>Commentaire interne</th><th>Véhiculé</th><th>Zone</th><th>Coordonnées</th><th></th></tr>';
-  list.forEach(function(e){ var pr=presta(e.prestataire_id); h+='<tr'+(e.actif===false?' style="opacity:.5"':'')+'><td><b>'+esc([e.prenom,e.nom].filter(Boolean).join(' '))+'</b>'+(pr?'<div class="mut small">via '+esc(pr.nom)+'</div>':'')+'</td><td style="white-space:nowrap">'+profBadges(e.profil)+'</td><td class="small" style="max-width:240px">'+esc(e.specialites||'')+'</td><td class="small" style="max-width:260px">'+esc(e.evaluation||'')+(e.dispo_fin?'<div style="color:var(--warn)">Dispo jusqu\'à '+esc(e.dispo_fin)+'</div>':'')+'</td><td>'+(e.vehicule===true?'oui':e.vehicule===false?'non':'<span class="mut">?</span>')+'</td><td>'+esc(e.zone||'')+'</td><td class="small">'+esc([e.tel,e.email].filter(Boolean).join(' · '))+'</td><td>'+(ed?'<button onclick="editExtra(\''+e.id+'\')">Modifier</button>':'')+'</td></tr>'; });
+  list.forEach(function(e){ var pr=presta(e.prestataire_id); h+='<tr'+(e.actif===false?' style="opacity:.5"':'')+'><td><b'+(isF(e)?' class="bl-F"':'')+'>'+esc([e.prenom,e.nom].filter(Boolean).join(' '))+'</b>'+(isF(e)?'<div class="small bl-F">Ne pas positionner</div>':'')+(pr?'<div class="mut small">via '+esc(pr.nom)+'</div>':'')+'</td><td style="white-space:nowrap">'+profBadges(e.profil)+'</td><td class="small" style="max-width:240px">'+esc(e.specialites||'')+'</td><td class="small" style="max-width:260px">'+esc(e.evaluation||'')+(e.dispo_fin?'<div style="color:var(--warn)">Dispo jusqu\'à '+esc(e.dispo_fin)+'</div>':'')+'</td><td>'+(e.vehicule===true?'oui':e.vehicule===false?'non':'<span class="mut">?</span>')+'</td><td>'+esc(e.zone||'')+'</td><td class="small">'+esc([e.tel,e.email].filter(Boolean).join(' · '))+'</td><td>'+(ed?'<button onclick="editExtra(\''+e.id+'\')">Modifier</button>':'')+'</td></tr>'; });
   h+='</table>'+(list.length?'':'<p class="mut">Aucun extra.</p>')+'</div>'+msgHtml('extras');
   return h;
 }

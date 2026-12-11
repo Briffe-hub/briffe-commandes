@@ -80,7 +80,7 @@ async function sextanSend(presta, subject, html) {
 
 const RANK = ["aucun", "lecteur", "editeur", "admin"];
 // Profils du référentiel : A exécutant, B polyvalent autonome, C référent, D premium (cumulables, ex. « B/C »)
-function cleanProfil(v) { const l = Array.isArray(v) ? v : String(v || "").toUpperCase().split(/[^A-D]+/); return ["A", "B", "C", "D"].filter(c => l.includes(c)); }
+function cleanProfil(v) { const l = Array.isArray(v) ? v : String(v || "").toUpperCase().split(/[^A-DF]+/); return ["A", "B", "C", "D", "F"].filter(c => l.includes(c)); }
 
 exports.handler = async function (event) {
   if (event.httpMethod === "OPTIONS") return { statusCode: 200, headers: headers(), body: "" };
@@ -163,6 +163,10 @@ exports.handler = async function (event) {
       if (!str(x.nom) && !str(x.prenom)) throw Object.assign(new Error("Nom ou prénom requis."), { status: 400 });
       const poste = b.postes.find(y => y.poste === x.poste);
       if (!poste) throw Object.assign(new Error("Poste inconnu sur ce besoin."), { status: 400 });
+      { const nn = v => String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+        const a = nn([x.prenom, x.nom].filter(Boolean).join(" ")), a2 = nn([x.nom, x.prenom].filter(Boolean).join(" "));
+        const bad = (d.extras || []).find(e => (e.profil || []).includes("F") && ((x.extra_id && e.id === x.extra_id) || [a, a2].includes(nn([e.prenom, e.nom].filter(Boolean).join(" ")))));
+        if (bad) throw Object.assign(new Error(pid ? "Cette personne ne peut pas être positionnée sur nos prestations. Merci d'en proposer une autre." : [bad.prenom, bad.nom].filter(Boolean).join(" ") + " est en catégorie F : ne pas positionner."), { status: 400 }); }
       b.slots = b.slots || [];
       let sl = x.id ? b.slots.find(y => y.id === x.id) : null;
       if (sl && pid && sl.prestataire_id !== pid) throw Object.assign(new Error("Ce positionnement n'est pas le tien."), { status: 403 });
