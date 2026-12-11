@@ -79,6 +79,8 @@ async function sextanSend(presta, subject, html) {
 }
 
 const RANK = ["aucun", "lecteur", "editeur", "admin"];
+// Profils du référentiel : A exécutant, B polyvalent autonome, C référent, D premium (cumulables, ex. « B/C »)
+function cleanProfil(v) { const l = Array.isArray(v) ? v : String(v || "").toUpperCase().split(/[^A-D]+/); return ["A", "B", "C", "D"].filter(c => l.includes(c)); }
 
 exports.handler = async function (event) {
   if (event.httpMethod === "OPTIONS") return { statusCode: 200, headers: headers(), body: "" };
@@ -216,7 +218,8 @@ exports.handler = async function (event) {
       if (!str(x.nom) && !str(x.prenom)) throw Object.assign(new Error("Nom ou prénom requis."), { status: 400 });
       let e = x.id ? d.extras.find(y => y.id === x.id) : null;
       if (!e) { e = { id: EX.id("e_"), created_at: new Date().toISOString() }; d.extras.push(e); }
-      ["nom", "prenom", "tel", "email", "zone", "evaluation", "notes", "prestataire_id"].forEach(k => { if (x[k] !== undefined) e[k] = str(x[k], k === "evaluation" || k === "notes" ? 1000 : 120); });
+      ["nom", "prenom", "tel", "email", "zone", "evaluation", "notes", "prestataire_id", "specialites", "dispo_fin"].forEach(k => { if (x[k] !== undefined) e[k] = str(x[k], k === "evaluation" || k === "notes" || k === "specialites" ? 1000 : 120); });
+      if (x.profil !== undefined) e.profil = cleanProfil(x.profil);
       if (x.postes !== undefined) e.postes = (Array.isArray(x.postes) ? x.postes : []).filter(p => EX.POSTES.some(y => y.id === p));
       if (x.note !== undefined) e.note = Math.max(0, Math.min(5, Number(x.note) || 0));
       if (x.vehicule !== undefined) e.vehicule = !!x.vehicule;
@@ -236,7 +239,15 @@ exports.handler = async function (event) {
         const k = (str(x.nom) + "|" + str(x.prenom)).toLowerCase();
         let e = d.extras.find(y => (str(y.nom) + "|" + str(y.prenom)).toLowerCase() === k);
         if (!e) { e = { id: EX.id("e_"), created_at: new Date().toISOString(), actif: true }; d.extras.push(e); }
-        ["nom", "prenom", "tel", "email", "zone", "evaluation", "notes"].forEach(f => { if (x[f] !== undefined && x[f] !== "") e[f] = str(x[f], f === "evaluation" || f === "notes" ? 1000 : 120); });
+        ["nom", "prenom", "tel", "email", "zone", "evaluation", "notes", "specialites", "dispo_fin"].forEach(f => { if (x[f] !== undefined && x[f] !== "") e[f] = str(x[f], f === "evaluation" || f === "notes" || f === "specialites" ? 1000 : 120); });
+        if (x.profil) e.profil = cleanProfil(x.profil);
+        // agence / prestataire par son nom (créé s'il n'existe pas encore)
+        if (x.prestataire) {
+          const nm = str(x.prestataire, 120); let p = d.prestataires.find(y => (y.nom || "").toLowerCase() === nm.toLowerCase());
+          if (!p) { p = { id: EX.id("p_"), nom: nm, type: "Agence intérim", actif: true, created_at: new Date().toISOString() }; d.prestataires.push(p); }
+          e.prestataire_id = p.id;
+        }
+        if (!e.postes) e.postes = ["serveur"];
         if (x.postes) e.postes = [].concat(x.postes).filter(p => EX.POSTES.some(y => y.id === p));
         if (x.note !== undefined && x.note !== "") e.note = Math.max(0, Math.min(5, Number(x.note) || 0));
         if (x.vehicule !== undefined && x.vehicule !== "") e.vehicule = !!x.vehicule;

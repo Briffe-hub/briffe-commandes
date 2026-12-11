@@ -65,6 +65,7 @@ th{border-top:none;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
 .modal .box{box-shadow:0 20px 60px rgba(0,0,0,.18);background:var(--panel-2);border:1px solid var(--line-2);border-radius:12px;padding:18px;width:min(900px,100%)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .grid2 label{display:flex;flex-direction:column;gap:4px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.pf{font-weight:500;min-width:18px;text-align:center}.pf-A{background:#e0e7ff;color:#3730a3}.pf-B{background:#dcfce7;color:#166534}.pf-C{background:#fef3c7;color:#92400e}.pf-D{background:#fce7f3;color:#9d174d}
 .stars{color:#d97706;letter-spacing:1px}
 @media (max-width:700px){main{padding:14px 16px}header{padding:12px 16px}.cal .c{min-height:70px}.chip{font-size:9.5px}}
 </style>
@@ -123,7 +124,7 @@ function render(){
   else if(TAB==='prestataires') h=renderPrestas();
   else if(TAB==='extras') h=renderExtras();
   document.getElementById('app').innerHTML=h;
-  document.getElementById('dl-extras').innerHTML=(D.extras||[]).filter(function(e){ return e.actif!==false; }).map(function(e){ return '<option value="'+esc([e.prenom,e.nom].filter(Boolean).join(' '))+'">'; }).join('');
+  document.getElementById('dl-extras').innerHTML=(D.extras||[]).filter(function(e){ return e.actif!==false; }).map(function(e){ return '<option value="'+esc(extraLabel(e))+'">'; }).join('');
 }
 
 /* ---------- Calendrier ---------- */
@@ -220,7 +221,8 @@ function addSlotForm(id,poste){
 }
 async function saveSlot(id,poste){
   var v=(document.getElementById('sn-'+id+poste).value||'').trim(); if(!v) return;
-  var ex=(D.extras||[]).find(function(e){ return [e.prenom,e.nom].filter(Boolean).join(' ').toLowerCase()===v.toLowerCase(); });
+  var ex=(D.extras||[]).find(function(e){ var l=v.toLowerCase(); return extraLabel(e).toLowerCase()===l||[e.prenom,e.nom].filter(Boolean).join(' ').toLowerCase()===l; });
+  v=v.replace(/\s*\([A-D/]+\)\s*$/,'');
   var parts=v.split(/\s+/), prenom=ex?ex.prenom:parts.shift(), nom=ex?ex.nom:parts.join(' ');
   var j=await api({action:'slot_set',id:id,slot:{poste:poste,prenom:prenom,nom:nom,tel:document.getElementById('st-'+id+poste).value||(ex&&ex.tel)||'',prestataire_id:document.getElementById('sp-'+id+poste).value||(ex&&ex.prestataire_id)||'',extra_id:ex?ex.id:''}});
   if(j.error) alert(j.error); await reload(); refreshModal();
@@ -309,38 +311,52 @@ async function acces(pid){ var p=presta(pid); var login=prompt('Identifiant de c
 
 /* ---------- Extras (personnes) ---------- */
 var EXQ='';
-function stars(n){ n=Math.round(+n||0); return '<span class="stars">'+'★'.repeat(n)+'<span style="color:#d9d0b0">'+'★'.repeat(5-n)+'</span></span>'; }
+// Référentiel des profils (cumulables, ex. B/C)
+var PROFILS=[['A','Exécutant','Efficace, sérieux et appliqué. Pour des tâches précises demandant rigueur et efficacité. Besoin d’être supervisé.'],
+  ['B','Polyvalent autonome','Polyvalent et capable de gérer son poste sans supervision constante.'],
+  ['C','Référent','Expérimenté, autonome, capable de gérer un pôle et de prendre des initiatives.'],
+  ['D','Premium','Maîtrise les codes du service : présentation professionnelle, posture, discrétion, expression et savoir-être.']];
+function profBadges(l){ l=l||[]; if(!l.length) return '<span class="mut small">—</span>'; return l.map(function(c){ var p=PROFILS.find(function(x){ return x[0]===c; })||[c,c,'']; return '<span class="tag pf pf-'+c+'" title="'+esc(p[0]+' – '+p[1]+' : '+p[2])+'">'+c+'</span>'; }).join(' '); }
+function extraLabel(e){ return [e.prenom,e.nom].filter(Boolean).join(' ')+((e.profil||[]).length?' ('+e.profil.join('/')+')':''); }
+var PFILTRE='';
 function renderExtras(){
   var ed=canEdit(), q=EXQ.toLowerCase();
-  var list=(D.extras||[]).filter(function(e){ return !q||JSON.stringify([e.nom,e.prenom,e.zone,e.postes,e.tel]).toLowerCase().indexOf(q)>=0; }).sort(function(a,b){ return (a.nom||'').localeCompare(b.nom||''); });
-  var h='<div class="row" style="margin-bottom:10px"><input placeholder="Rechercher (nom, zone, poste…)" value="'+esc(EXQ)+'" oninput="EXQ=this.value;var c=this.selectionStart;render();var i=document.querySelector(\'#app input\');i.focus();i.setSelectionRange(c,c)" style="min-width:260px"><span class="mut small">'+list.length+' extra(s) — évaluations visibles par l\'équipe BRIFFE uniquement</span><span class="sp"></span>'+(ed?'<button class="primary" onclick="editExtra()">+ Extra</button>':'')+(isAdmin()?'<label class="small"><button onclick="document.getElementById(\'imp\').click()">Importer CSV</button><input type="file" id="imp" accept=".csv,.txt" style="display:none" onchange="importCsv(this.files[0])"></label>':'')+'</div>';
-  h+='<div class="card tw"><table><tr><th>Nom</th><th>Postes</th><th>Note</th><th>Évaluation</th><th>Véhiculé</th><th>Zone</th><th>Coordonnées</th><th></th></tr>';
-  list.forEach(function(e){ var pr=presta(e.prestataire_id); h+='<tr'+(e.actif===false?' style="opacity:.5"':'')+'><td><b>'+esc([e.prenom,e.nom].filter(Boolean).join(' '))+'</b>'+(pr?'<div class="mut small">'+esc(pr.nom)+'</div>':'')+'</td><td class="small">'+esc((e.postes||[]).map(function(p){ return (D.postes.find(function(y){ return y.id===p; })||{label:p}).label; }).join(', '))+'</td><td>'+stars(e.note)+'</td><td class="small" style="max-width:280px">'+esc(e.evaluation||'')+'</td><td>'+(e.vehicule?'oui':'non')+'</td><td>'+esc(e.zone||'')+'</td><td class="small">'+esc([e.tel,e.email].filter(Boolean).join(' · '))+'</td><td>'+(ed?'<button onclick="editExtra(\''+e.id+'\')">Modifier</button>':'')+'</td></tr>'; });
+  var list=(D.extras||[]).filter(function(e){ return (!q||JSON.stringify([e.nom,e.prenom,e.zone,e.specialites,e.evaluation,e.tel]).toLowerCase().indexOf(q)>=0)&&(!PFILTRE||(e.profil||[]).indexOf(PFILTRE)>=0); })
+    .sort(function(a,b){ return ((a.nom||a.prenom||'')).localeCompare(b.nom||b.prenom||''); });
+  var h='<div class="card small" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">'+PROFILS.map(function(p){ return '<div><span class="tag pf pf-'+p[0]+'">'+p[0]+'</span> <b>'+esc(p[1])+'</b><div class="mut" style="margin-top:3px">'+esc(p[2])+'</div></div>'; }).join('')+'<div class="mut">Un extra peut cumuler plusieurs profils (ex. B/C ou B/D).</div></div>';
+  h+='<div class="row" style="margin-bottom:10px"><input placeholder="Rechercher (nom, spécialité, commentaire…)" value="'+esc(EXQ)+'" oninput="EXQ=this.value;var c=this.selectionStart;render();var i=document.getElementById(\'exq\');i.focus();i.setSelectionRange(c,c)" id="exq" style="min-width:260px">'
+    +'<select onchange="PFILTRE=this.value;render()"><option value="">Tous profils</option>'+PROFILS.map(function(p){ return '<option value="'+p[0]+'"'+(PFILTRE===p[0]?' selected':'')+'>'+p[0]+' – '+p[1]+'</option>'; }).join('')+'</select>'
+    +'<span class="mut small">'+list.length+' extra(s) — profils et commentaires visibles par l\'équipe BRIFFE uniquement</span><span class="sp"></span>'+(ed?'<button class="primary" onclick="editExtra()">+ Extra</button>':'')+(isAdmin()?'<button onclick="document.getElementById(\'imp\').click()">Importer CSV</button><input type="file" id="imp" accept=".csv,.txt" style="display:none" onchange="importCsv(this.files[0])">':'')+'</div>';
+  h+='<div class="card tw"><table><tr><th>Nom</th><th>Profil</th><th>Spécialités</th><th>Commentaire interne</th><th>Véhiculé</th><th>Zone</th><th>Coordonnées</th><th></th></tr>';
+  list.forEach(function(e){ var pr=presta(e.prestataire_id); h+='<tr'+(e.actif===false?' style="opacity:.5"':'')+'><td><b>'+esc([e.prenom,e.nom].filter(Boolean).join(' '))+'</b>'+(pr?'<div class="mut small">via '+esc(pr.nom)+'</div>':'')+'</td><td style="white-space:nowrap">'+profBadges(e.profil)+'</td><td class="small" style="max-width:240px">'+esc(e.specialites||'')+'</td><td class="small" style="max-width:260px">'+esc(e.evaluation||'')+(e.dispo_fin?'<div style="color:var(--warn)">Dispo jusqu\'à '+esc(e.dispo_fin)+'</div>':'')+'</td><td>'+(e.vehicule===true?'oui':e.vehicule===false?'non':'<span class="mut">?</span>')+'</td><td>'+esc(e.zone||'')+'</td><td class="small">'+esc([e.tel,e.email].filter(Boolean).join(' · '))+'</td><td>'+(ed?'<button onclick="editExtra(\''+e.id+'\')">Modifier</button>':'')+'</td></tr>'; });
   h+='</table>'+(list.length?'':'<p class="mut">Aucun extra.</p>')+'</div>'+msgHtml('extras');
   return h;
 }
 function editExtra(id){
-  var e=id?D.extras.find(function(x){ return x.id===id; }):{actif:true,zone:'Métropole',note:3,postes:['serveur']};
+  var e=id?D.extras.find(function(x){ return x.id===id; }):{actif:true,zone:'Métropole',postes:['serveur'],profil:[]};
   var f=function(k,l,t){ return '<label>'+l+'<input id="ee-'+k+'" type="'+(t||'text')+'" value="'+esc(e[k]||'')+'"></label>'; };
   document.getElementById('modal-box').innerHTML='<h2 style="margin-top:0">'+(id?'Modifier l\'extra':'Nouvel extra')+'</h2><div class="grid2">'+f('prenom','Prénom')+f('nom','Nom')+f('tel','Téléphone')+f('email','Mail','email')
    +'<label>Zone<select id="ee-zone">'+['Métropole','Région','Métropole + région'].map(function(t){ return '<option'+(t===e.zone?' selected':'')+'>'+t+'</option>'; }).join('')+'</select></label>'
-   +'<label>Note (0 à 5)<input type="number" min="0" max="5" id="ee-note" value="'+(e.note||0)+'"></label>'
-   +'<label>Prestataire / agence<select id="ee-presta"><option value="">Direct</option>'+D.prestataires.map(function(p){ return '<option value="'+p.id+'"'+(p.id===e.prestataire_id?' selected':'')+'>'+esc(p.nom)+'</option>'; }).join('')+'</select></label></div>'
+   +'<label>Prestataire / agence<select id="ee-presta"><option value="">Direct</option>'+D.prestataires.map(function(p){ return '<option value="'+p.id+'"'+(p.id===e.prestataire_id?' selected':'')+'>'+esc(p.nom)+'</option>'; }).join('')+'</select></label>'
+   +f('dispo_fin','Disponible jusqu\'à (texte libre)')+'</div>'
+   +'<h2>Profil</h2><div class="grid2">'+PROFILS.map(function(p){ return '<label style="text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink);flex-direction:row;gap:8px;align-items:flex-start"><input type="checkbox" class="ee-pf" value="'+p[0]+'"'+((e.profil||[]).indexOf(p[0])>=0?' checked':'')+'><span><b>'+p[0]+' – '+esc(p[1])+'</b><br><span class="mut small">'+esc(p[2])+'</span></span></label>'; }).join('')+'</div>'
+   +'<div class="grid2" style="margin-top:10px">'+f('specialites','Spécialités (service boissons, cocktail, AO, mise en place, salons…)')+'</div>'
    +'<div class="row small" style="margin-top:10px">Postes : '+D.postes.map(function(p){ return '<label><input type="checkbox" class="ee-po" value="'+p.id+'"'+((e.postes||[]).indexOf(p.id)>=0?' checked':'')+'> '+esc(p.label)+'</label>'; }).join(' ')+'</div>'
-   +'<div class="row small" style="margin-top:6px"><label><input type="checkbox" id="ee-veh"'+(e.vehicule?' checked':'')+'> véhiculé</label><label><input type="checkbox" id="ee-actif"'+(e.actif!==false?' checked':'')+'> actif</label></div>'
-   +'<label class="small mut" style="display:block;margin-top:10px">Évaluation interne (jamais visible des prestataires)</label><textarea id="ee-evaluation">'+esc(e.evaluation||'')+'</textarea>'
+   +'<div class="row small" style="margin-top:6px">Véhiculé : <select id="ee-veh"><option value="">?</option><option value="1"'+(e.vehicule===true?' selected':'')+'>oui</option><option value="0"'+(e.vehicule===false?' selected':'')+'>non</option></select><label><input type="checkbox" id="ee-actif"'+(e.actif!==false?' checked':'')+'> actif</label></div>'
+   +'<label class="small mut" style="display:block;margin-top:10px">Commentaire interne (jamais visible des prestataires)</label><textarea id="ee-evaluation">'+esc(e.evaluation||'')+'</textarea>'
    +'<div class="row" style="margin-top:12px"><button class="primary" onclick="saveExtra('+(id?'\''+id+'\'':'null')+')">Enregistrer</button><button onclick="closeModal()">Annuler</button>'+(id?'<span class="sp"></span><button onclick="if(confirm(\'Supprimer cet extra ?\'))delExtra(\''+id+'\')">Supprimer</button>':'')+'</div><div class="msg ko" id="ee-err"></div>';
   document.getElementById('modal').style.display='flex'; MODAL_ID=null;
 }
-async function saveExtra(id){ var x={id:id||undefined}; ['prenom','nom','tel','email','zone','note','evaluation'].forEach(function(k){ x[k]=document.getElementById('ee-'+k).value; });
-  x.prestataire_id=document.getElementById('ee-presta').value; x.vehicule=document.getElementById('ee-veh').checked; x.actif=document.getElementById('ee-actif').checked;
+async function saveExtra(id){ var x={id:id||undefined}; ['prenom','nom','tel','email','zone','evaluation','specialites','dispo_fin'].forEach(function(k){ x[k]=document.getElementById('ee-'+k).value; });
+  x.prestataire_id=document.getElementById('ee-presta').value; var v=document.getElementById('ee-veh').value; if(v!=='') x.vehicule=v==='1'; x.actif=document.getElementById('ee-actif').checked;
   x.postes=[].map.call(document.querySelectorAll('.ee-po:checked'),function(c){ return c.value; });
+  x.profil=[].map.call(document.querySelectorAll('.ee-pf:checked'),function(c){ return c.value; });
   var j=await api({action:'extra_save',extra:x}); if(j.error){ document.getElementById('ee-err').textContent=j.error; return; } closeModal(); reload(); }
 async function delExtra(id){ var j=await api({action:'extra_del',id:id}); if(j.error) alert(j.error); closeModal(); reload(); }
-// CSV : en-têtes nom;prenom;tel;email;zone;vehicule;note;evaluation;postes (postes séparés par « , » : serveur, mh, commis, cuisinier, chef)
-async function importCsv(file){ if(!file) return; var t=await file.text(); var lines=t.split(/\r?\n/).filter(function(l){ return l.trim(); }); if(lines.length<2) return;
+// CSV : en-têtes nom;prenom;tel;email;zone;vehicule;profil;specialites;evaluation;dispo_fin;prestataire;postes (profil « B/C » ; postes séparés par « , » : serveur, mh, commis, cuisinier, chef ; prestataire = nom de l'agence, créée si absente)
+async function importCsv(file){ if(!file) return; var t=(await file.text()).replace(/^\uFEFF/,''); var lines=t.split(/\r?\n/).filter(function(l){ return l.trim(); }); if(lines.length<2) return;
   var sep=lines[0].indexOf(';')>=0?';':','; var hd=lines[0].split(sep).map(function(x){ return x.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); });
-  var rows=lines.slice(1).map(function(l){ var c=l.split(sep), o={}; hd.forEach(function(h,i){ o[h]=(c[i]||'').trim(); }); o.vehicule=/^(o|oui|y|yes|1|x)/i.test(o.vehicule||''); if(o.postes) o.postes=o.postes.split(/[,|/]/).map(function(x){ return x.trim().toLowerCase(); }); return o; });
+  var rows=lines.slice(1).map(function(l){ var c=l.split(sep), o={}; hd.forEach(function(h,i){ o[h]=(c[i]||'').trim(); }); if(o.vehicule!==undefined&&o.vehicule!==''){ o.vehicule=/^(o|oui|y|yes|1|x)/i.test(o.vehicule); } else delete o.vehicule; if(o.postes) o.postes=o.postes.split(/[,|/]/).map(function(x){ return x.trim().toLowerCase(); }); return o; });
   var j=await api({action:'extras_import',extras:rows}); setMsg('extras',j.error||((j.count||0)+' extra(s) importé(s) ou mis à jour.'),!j.error); reload(); }
 
 BriffeAuth.ready.then(reload);
