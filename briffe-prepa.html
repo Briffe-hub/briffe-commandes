@@ -270,7 +270,7 @@ const S = {
   // technique (null = valeur auto)
   technique:true, tMulti:null, tRall:null, tTouret:null,
   // service détaillé
-  mhOn:false, mhDuree:2, serveurNb:0, serveurDuree:2,
+  mhOn:false, mhDuree:2.5, serveurNb:0, serveurDuree:2.5,
   // mobilier
   tblNb:0, tblHousse:false, mdNb:0, mdHousse:false, nappesOn:false, nappesNb:null,
   // planches (cocktail)
@@ -469,15 +469,19 @@ function mobilierGroup(){
 function optionsGroup(){
   return {title:"Options", rows:[ line("Logistique","Étuve + échelle",S.etuve?1:0,"Quai","Briffe") ]};
 }
+// Durée minimale légale d'une vacation de service : 2,5 h (toute saisie inférieure est relevée à ce minimum)
+var VAC_MIN=2.5;
+function vacDur(v){ v=N(v); return v>0?Math.max(VAC_MIN,v):VAC_MIN; }
+function vacHint(v){ return (N(v)>0&&N(v)<VAC_MIN)?'<div class="mini" style="color:#f59e0b;font-size:11px">Minimum légal '+String(VAC_MIN).replace('.',',')+' h : compté '+String(VAC_MIN).replace('.',',')+' h</div>':''; }
 function serviceBlock(alc){
   const nb=N(S.nb);
   const mh=S.mhOn?1:0;
   const serveur=N(S.serveurNb);
   return [
     line("service","Maître d'hôtel",mh),
-    line("service","Vacation maître d'hôtel",mh?N(S.mhDuree):0,"Quai"),
+    line("service","Vacation maître d'hôtel",mh?vacDur(S.mhDuree):0,"Quai","","durée en h — minimum légal 2,5 h"),
     line("service","Serveur",serveur,"Quai","Briffe"),
-    line("service","Vacation par serveur",serveur>0?N(S.serveurDuree):0,"Quai"),
+    line("service","Vacation par serveur",serveur>0?vacDur(S.serveurDuree):0,"Quai","","durée en h — minimum légal 2,5 h"),
     line("service","Tenues de service",mh+serveur,"Quai","Briffe","T-shirt + casquette"),
     line("service","Tablier service",mh+serveur),
     line("service","Plateau de service",serveur>0?serveur:0,"Quai","Briffe"),
@@ -919,9 +923,9 @@ function renderPanel(){
 
   // Service
   let sv=toggleRow("Maître d'hôtel",'mhOn');
-  if(S.mhOn) sv+='<div class="mini"><span class="f-label" style="margin:0">Durée MH (vacations)</span><input type="number" min="0" step="0.5" class="m-num" value="'+S.mhDuree+'" oninput="S.mhDuree=+this.value;renderSheet()"></div>';
+  if(S.mhOn) sv+='<div class="mini"><span class="f-label" style="margin:0">Durée MH (h, min. 2,5)</span><input type="number" min="2.5" step="0.5" class="m-num" value="'+S.mhDuree+'" oninput="S.mhDuree=+this.value;renderSheet()" onchange="if(N(this.value)<VAC_MIN){S.mhDuree=VAC_MIN;render();}"></div>'+vacHint(S.mhDuree);
   sv+='<div class="mini"><span class="f-label" style="margin:0">Serveurs (nombre)</span><input type="number" min="0" class="m-num" value="'+S.serveurNb+'" oninput="S.serveurNb=+this.value;renderSheet()"></div>';
-  sv+='<div class="mini"><span class="f-label" style="margin:0">Durée serveur (vacations)</span><input type="number" min="0" step="0.5" class="m-num" value="'+S.serveurDuree+'" oninput="S.serveurDuree=+this.value;renderSheet()"></div>';
+  sv+='<div class="mini"><span class="f-label" style="margin:0">Durée serveur (h, min. 2,5)</span><input type="number" min="2.5" step="0.5" class="m-num" value="'+S.serveurDuree+'" oninput="S.serveurDuree=+this.value;renderSheet()" onchange="if(N(this.value)<VAC_MIN){S.serveurDuree=VAC_MIN;render();}"></div>'+vacHint(S.serveurDuree);
   add('service','Service',sv);
 
   // Mobilier
@@ -1130,7 +1134,7 @@ function resetForm(){
   Object.assign(S,{client:"",date:"",heure:"",nb:0,sextan:"",entree:false,plat:false,dessert:false,
     gn11:0,gn12:0,nbPlats:0,chafingManual:0,cocktailAssiettes:0,softs:false,alcool:false,etuve:false,
     technique:true,tMulti:null,tRall:null,tTouret:null,
-    mhOn:false,mhDuree:2,serveurNb:0,serveurDuree:2,
+    mhOn:false,mhDuree:2.5,serveurNb:0,serveurDuree:2.5,
     tblNb:0,tblHousse:false,mdNb:0,mdHousse:false,nappesOn:false,nappesNb:null,
     sale:false,sucre:false,fromage:false,mixte:false,vege:false,
     boissFroides:true,pdjVienno:true,pdjPain:false,pdjFruits:true,pdjYaourt:false,pcSucre:true,pcSale:false,thePct:null,
