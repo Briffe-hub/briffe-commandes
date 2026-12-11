@@ -144,7 +144,8 @@ input,select{font-family:'DM Mono',monospace}
     try{ var o=JSON.parse(sessionStorage.getItem(KEY)); if(!o||!o.token||!o.exp||o.exp<=Date.now()){sessionStorage.removeItem(KEY);return null;} return o.token; }
     catch(e){ return null; }
   };
-  window.authHeaders=function(){ var t=window.btGetToken(); return t?{"Authorization":"Bearer "+t}:{}; };
+  // compte briffetools (connexion commune) en priorité ; ancien jeton « mot de passe commun » en secours
+  window.authHeaders=function(){ if(window.BriffeAuth&&BriffeAuth.token&&BriffeAuth.token()) return BriffeAuth.headers({}); var t=window.btGetToken(); return t?{"Authorization":"Bearer "+t}:{}; };
   var lock,msg,pw,btn,form;
   function showLock(){ if(lock){ lock.hidden=false; if(pw){ pw.value=""; setTimeout(function(){pw.focus();},60);} } }
   function hideLock(){ if(lock) lock.hidden=true; }
@@ -152,7 +153,8 @@ input,select{font-family:'DM Mono',monospace}
   document.addEventListener("DOMContentLoaded",function(){
     lock=document.getElementById("bt-lock"); msg=document.getElementById("bt-lock-msg");
     pw=document.getElementById("bt-lock-pw"); btn=document.getElementById("bt-lock-btn"); form=document.getElementById("bt-lock-form");
-    if(window.btGetToken()){ hideLock(); } else { showLock(); }
+    if(window.btGetToken()||(window.BriffeAuth&&BriffeAuth.token&&BriffeAuth.token())){ hideLock(); } else { showLock(); }
+    document.addEventListener("briffe-auth",function(){ hideLock(); if(typeof loadLibrary==="function") loadLibrary(true); });
     form.addEventListener("submit",async function(e){
       e.preventDefault(); msg.textContent=""; btn.disabled=true;
       try{

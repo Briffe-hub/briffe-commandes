@@ -1152,6 +1152,7 @@ let DEF = {};  // { <type>: {hid:{}, elO:{}, qtyO:{}, add:[]} }
 // Catalogue partagé : ids = { slug(intitulé) -> CODE court } ; custom = éléments personnalisés
 let CATALOG = { ids:{}, custom:[] };
 var CAT_DIRTY = {}; // types de modèle dont les défauts ont été modifiés via le catalogue
+function btHdr(){ var h={'Content-Type':'application/json'}; return (window.BriffeAuth&&BriffeAuth.headers)?BriffeAuth.headers(h):h; }
 function getPass(){ try{return sessionStorage.getItem('bt_liens_pass')||'';}catch(e){return '';} }
 function setPass(p){ try{sessionStorage.setItem('bt_liens_pass',p);}catch(e){} }
 function setDefStatus(msg,kind){
@@ -1298,11 +1299,10 @@ function closeParams(){ document.getElementById('params-modal').style.display='n
 function resetParamsDefault(){ PARAMS=JSON.parse(JSON.stringify(PARAMS_DEFAULT)); renderParamsForm(); renderSheet(); setPmStatus('Valeurs par défaut rétablies (pense à Enregistrer).'); }
 function setPmStatus(m,k){ var e=document.getElementById('pm-status'); if(e){ e.textContent=m||''; e.className='def-status'+(k?' '+k:''); } }
 async function saveParams(){
-  let pass=getPass(); if(!pass){ pass=prompt('Mot de passe Briffe pour enregistrer les paramètres :','')||''; if(!pass) return; setPass(pass); }
   setPmStatus('Enregistrement…');
   try{
-    const r=await fetch('/api/prepa-defaults',{method:'POST',headers:{'Content-Type':'application/json','x-briffe-pass':pass},body:JSON.stringify({params:PARAMS})});
-    if(r.status===401){ setPass(''); setPmStatus('Mot de passe refusé.','err'); return; }
+    const r=await fetch('/api/prepa-defaults',{method:'POST',headers:btHdr(),body:JSON.stringify({params:PARAMS})});
+    if(r.status===401||r.status===403){ const jj=await r.json().catch(()=>null); setPmStatus((jj&&jj.error)||'Droits insuffisants (niveau « édition » requis sur Préparation prestation).','err'); return; }
     const j=await r.json().catch(()=>null);
     if(!r.ok||!j||!j.ok){ setPmStatus('Échec : '+((j&&j.error)||('erreur '+r.status)),'err'); return; }
     setPmStatus('✓ Paramètres enregistrés pour toute l’équipe.','ok');
@@ -1362,16 +1362,15 @@ function delCustom(idx){ if(CATALOG.custom){ CATALOG.custom.splice(idx,1); rende
 function setCustomField(idx,field,val,rerender){ var c=(CATALOG.custom||[])[idx]; if(!c)return; c[field]=val; if(field==='cat') c.grp=val; renderSheet(); if(rerender) renderCatalogForm(); }
 function toggleCustomModel(idx,type,on){ var c=(CATALOG.custom||[])[idx]; if(!c)return; c.models=c.models||{}; if(on) c.models[type]=true; else delete c.models[type]; renderSheet(); }
 async function saveCatalog(){
-  var pass=getPass(); if(!pass){ pass=prompt('Mot de passe Briffe pour enregistrer le catalogue :','')||''; if(!pass) return; setPass(pass); }
   setCatStatus('Enregistrement…');
   try{
-    var r=await fetch('/api/prepa-defaults',{method:'POST',headers:{'Content-Type':'application/json','x-briffe-pass':pass},body:JSON.stringify({catalog:CATALOG})});
-    if(r.status===401){ setPass(''); setCatStatus('Mot de passe refusé.','err'); return; }
+    var r=await fetch('/api/prepa-defaults',{method:'POST',headers:btHdr(),body:JSON.stringify({catalog:CATALOG})});
+    if(r.status===401||r.status===403){ const jj=await r.json().catch(()=>null); setCatStatus((jj&&jj.error)||'Droits insuffisants (niveau « édition » requis sur Préparation prestation).','err'); return; }
     var j=await r.json().catch(function(){return null;});
     if(!r.ok||!j||!j.ok){ setCatStatus('Échec : '+((j&&j.error)||('erreur '+r.status)),'err'); return; }
     // Enregistre aussi les défauts par modèle modifiés via le catalogue
     for(var t in CAT_DIRTY){ if(!CAT_DIRTY[t]) continue;
-      var rr=await fetch('/api/prepa-defaults',{method:'POST',headers:{'Content-Type':'application/json','x-briffe-pass':pass},body:JSON.stringify({type:t,tab:ensureDef(t)})});
+      var rr=await fetch('/api/prepa-defaults',{method:'POST',headers:btHdr(),body:JSON.stringify({type:t,tab:ensureDef(t)})});
       var jj=await rr.json().catch(function(){return null;});
       if(jj&&jj.defaults) DEF=jj.defaults;
     }
@@ -1411,13 +1410,11 @@ function collectTab(type){
 }
 async function saveDefaults(){
   const type=S.type;
-  let pass=getPass();
-  if(!pass){ pass=prompt('Mot de passe Briffe pour enregistrer les défauts partagés :','')||''; if(!pass) return; setPass(pass); }
   const tab=collectTab(type);
   setDefStatus('Enregistrement…');
   try{
-    const r=await fetch('/api/prepa-defaults',{method:'POST',headers:{'Content-Type':'application/json','x-briffe-pass':pass},body:JSON.stringify({type:type,tab:tab})});
-    if(r.status===401){ setPass(''); setDefStatus('Mot de passe refusé.','err'); return; }
+    const r=await fetch('/api/prepa-defaults',{method:'POST',headers:btHdr(),body:JSON.stringify({type:type,tab:tab})});
+    if(r.status===401||r.status===403){ const jj=await r.json().catch(()=>null); setDefStatus((jj&&jj.error)||'Droits insuffisants (niveau « édition » requis sur Préparation prestation).','err'); return; }
     const j=await r.json().catch(()=>null);
     if(!r.ok||!j||!j.ok){ setDefStatus('Échec : '+((j&&j.error)||('erreur '+r.status)),'err'); return; }
     DEF=(j.defaults&&typeof j.defaults==='object')?j.defaults:DEF; DEF[type]=tab;

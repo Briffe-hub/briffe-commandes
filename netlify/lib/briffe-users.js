@@ -177,10 +177,19 @@ function roleFor(event, byAction, fallback) {
   return (byAction && byAction[a]) || fallback || "admin";
 }
 
+// Garde d'écriture des briques : compte connecté (x-briffe-token) avec le niveau requis sur la brique,
+// ou accès de secours (x-briffe-pass). Renvoie null si autorisé, sinon { status, error }.
+async function writeGuard(event, brique, minRole) {
+  try {
+    const a = await authenticate(event, minRole || "editeur", brique);
+    return a.error ? { status: a.status, error: a.error } : null;
+  } catch (e) { return { status: 500, error: e.message }; }
+}
+
 const AUTH_HEADERS = "Content-Type, x-briffe-pass, x-briffe-token";
 
 module.exports = {
   ROLES, ROLE_LABEL, BRIQUES, BRIQUE_IDS, MIN_PASSWORD, AUTH_HEADERS, MASTER, normUser, cleanPerms, levelFor,
   loadStore, saveStore, hashPassword, checkPassword, passwordProblem,
-  makeToken, readToken, authenticate, guard, roleFor, publicUser, rank
+  makeToken, readToken, authenticate, guard, writeGuard, roleFor, publicUser, rank
 };

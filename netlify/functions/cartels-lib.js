@@ -1,3 +1,4 @@
+const BU = require("../lib/briffe-users.js");
 // Netlify Function: /api/cartels-lib
 // Bibliothèque PARTAGÉE des étiquettes (cartels) par produit — corrections mémorisées,
 // ré-appliquées automatiquement quand le produit réapparaît. Partagé par tous les postes.
@@ -15,7 +16,7 @@ const TOKEN   = process.env.NETLIFY_TOKEN || process.env.NETLIFY_API_KEY;
 const STORE   = "briffe-cartels-lib";
 const KEY     = "lib";
 
-function cors(){ return { "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"Content-Type, x-briffe-pass", "Access-Control-Allow-Methods":"GET, POST, OPTIONS", "Cache-Control":"no-store" }; }
+function cors(){ return { "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"Content-Type, x-briffe-pass, x-briffe-token", "Access-Control-Allow-Methods":"GET, POST, OPTIONS", "Cache-Control":"no-store" }; }
 const HKEY    = "history";
 const HMAX    = 300;
 function blobUrl(key){ return `https://api.netlify.com/api/v1/blobs/${SITE_ID}/${STORE}/${encodeURIComponent(key||KEY)}`; }
@@ -81,7 +82,7 @@ exports.handler = async function(event){
         await blobSet(h.slice(0,HMAX), HKEY);
         return { statusCode:200, headers:cors(), body:JSON.stringify({ ok:true, merged:!!twin, count:h.length }) };
       }
-      if(!checkPass(event)) return { statusCode:401, headers:cors(), body:JSON.stringify({ error:"Mot de passe invalide." }) };
+      { const _d = await BU.writeGuard(event, "cartels", "editeur"); if (_d) return { statusCode: _d.status, headers: cors(), body: JSON.stringify({ error: _d.error, auth: _d.status === 401 ? "login" : "forbidden" }) }; }
       if(body.action==="history_delete"){
         let h=null; try{ h=await blobGet(HKEY); }catch(e){}
         h=(Array.isArray(h)?h:[]).filter(x=>x.id!==body.id);

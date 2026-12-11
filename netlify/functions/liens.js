@@ -1,3 +1,4 @@
+const BU = require("../lib/briffe-users.js");
 // Netlify Function: /api/liens
 // Stocke la configuration des pages "menu de liens" (QR carte de visite) dans Netlify Blobs.
 // Modèle MULTI-MENUS : config = { menus: [ { id, name, brand, cards }, ... ] }
@@ -14,7 +15,7 @@ function cors() {
   return {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type, x-briffe-pass",
+    "Access-Control-Allow-Headers": "Content-Type, x-briffe-pass, x-briffe-token",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Cache-Control": "no-store"
   };
@@ -114,7 +115,7 @@ exports.handler = async function (event) {
     }
 
     if (event.httpMethod === "POST") {
-      if (!checkPass(event)) return { statusCode: 401, headers: cors(), body: JSON.stringify({ error: "Mot de passe invalide." }) };
+      { const _d = await BU.writeGuard(event, "liens", "editeur"); if (_d) return { statusCode: _d.status, headers: cors(), body: JSON.stringify({ error: _d.error, auth: _d.status === 401 ? "login" : "forbidden" }) }; }
       const body = JSON.parse(event.body || "{}");
       const cfg = body.config;
       if (!cfg || (!Array.isArray(cfg.menus) && !Array.isArray(cfg.cards))) {

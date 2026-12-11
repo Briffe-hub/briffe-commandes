@@ -143,6 +143,7 @@ var DEFAULT_LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAeAAAADsCAYAAACs
 function uid(){ return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function setStatus(t,c){ var e=document.getElementById('status'); e.textContent=t; e.className='status'+(c?' '+c:''); }
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function btHdr(){ var h={'Content-Type':'application/json'}; if(window.BriffeAuth&&BriffeAuth.token&&BriffeAuth.token()) return BriffeAuth.headers(h); var p=getPass(); if(p) h['x-briffe-pass']=p; return h; }
 function getPass(){ try{return sessionStorage.getItem('bt_liens_pass')||'';}catch(e){return '';} }
 function setPass(p){ try{sessionStorage.setItem('bt_liens_pass',p);}catch(e){} }
 
@@ -162,7 +163,7 @@ async function liensGet(){
 async function liensPost(body){
   var last;
   for(var i=0;i<LIENS_URLS.length;i++){
-    try{ var r=await fetch(LIENS_URLS[i],{method:'POST',headers:{'Content-Type':'application/json','x-briffe-pass':getPass()},body:body});
+    try{ var r=await fetch(LIENS_URLS[i],{method:'POST',headers:btHdr(),body:body});
       if(r.status===401) return r;
       var ct=(r.headers.get('content-type')||'');
       if(ct.indexOf('json')>=0) return r;
@@ -296,7 +297,7 @@ function clearCardFile(i){ MENU.cards[i].url=''; delete MENU.cards[i].filename; 
 async function liensFilePost(body){
   var urls=['/api/liens-files','/.netlify/functions/liens-files'], last;
   for(var i=0;i<urls.length;i++){
-    try{ var r=await fetch(urls[i],{method:'POST',headers:{'Content-Type':'application/json','x-briffe-pass':getPass()},body:body});
+    try{ var r=await fetch(urls[i],{method:'POST',headers:btHdr(),body:body});
       if(r.status===401) return r;
       var ct=(r.headers.get('content-type')||''); if(ct.indexOf('json')>=0) return r;
       last=new Error('HTTP '+r.status);
@@ -405,7 +406,7 @@ async function saveConfig(){
   var btn=document.getElementById('save-btn'); btn.disabled=true; setStatus('Enregistrement…');
   try{
     var r=await liensPost(JSON.stringify({config:CONFIG}));
-    if(r.status===401){ btn.disabled=false; setStatus('',''); showGate(); return; }
+    if(r.status===401||r.status===403){ btn.disabled=false; var jj=await r.clone().json().catch(()=>null); if(window.BriffeAuth&&BriffeAuth.me){ setStatus((jj&&jj.error)||'Droits insuffisants (niveau « édition » requis sur Menu de liens).','err'); } else { setStatus('',''); showGate(); } return; }
     var j=await r.json();
     if(j&&j.ok){ setStatus('Enregistré ✓ — en ligne sur la page publique.','ok'); renderPreview(); }
     else { setStatus('Erreur : '+((j&&j.error)||r.status),'err'); }

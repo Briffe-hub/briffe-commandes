@@ -1,3 +1,4 @@
+const BU = require("../lib/briffe-users.js");
 // Netlify Function: /api/liens-files
 // Stockage des fichiers téléchargeables du menu de liens (plaquettes PDF, etc.) dans Netlify Blobs.
 // GET  ?id=xxx                              -> renvoie le fichier en téléchargement (public)
@@ -14,7 +15,7 @@ function corsJSON() {
   return {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type, x-briffe-pass",
+    "Access-Control-Allow-Headers": "Content-Type, x-briffe-pass, x-briffe-token",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Cache-Control": "no-store"
   };
@@ -79,7 +80,7 @@ exports.handler = async function (event) {
     }
 
     if (event.httpMethod === "POST") {
-      if (!checkPass(event)) return { statusCode: 401, headers: corsJSON(), body: JSON.stringify({ error: "Mot de passe invalide." }) };
+      { const _d = await BU.writeGuard(event, "liens", "editeur"); if (_d) return { statusCode: _d.status, headers: corsJSON(), body: JSON.stringify({ error: _d.error, auth: _d.status === 401 ? "login" : "forbidden" }) }; }
       const body = JSON.parse(event.body || "{}");
       const b64 = String(body.dataBase64 || "").replace(/^data:[^;]+;base64,/, "");
       if (!b64) return { statusCode: 400, headers: corsJSON(), body: JSON.stringify({ error: "dataBase64 requis" }) };

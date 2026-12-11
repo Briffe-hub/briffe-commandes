@@ -1,3 +1,4 @@
+const BU = require("../lib/briffe-users.js");
 // Netlify Function: /api/signatures
 // Bibliothèque de signatures & cachets — stockage Netlify Blobs (API REST, sans dépendance npm)
 // Même pattern que addresses.js
@@ -37,8 +38,17 @@ function requireAuth(event) {
   const h = event.headers || {};
   const auth = h.authorization || h.Authorization || "";
   const tok = auth.replace(/^Bearer\s+/i, "");
-  if (!verifyToken(tok, key)) return { statusCode: 401, headers: cors(), body: JSON.stringify({ error: "non autorisé" }) };
-  return null;
+  if (tok && verifyToken(tok, key)) return null;
+  return { statusCode: 401, headers: cors(), body: JSON.stringify({ error: "non autorisé" }) };
+}
+// compte briffetools (x-briffe-token) : brique « Signature & cachet », lecture pour consulter, édition pour modifier
+async function requireAuthAny(event) {
+  const h = event.headers || {};
+  if (h["x-briffe-token"] || h["X-Briffe-Token"] || h["x-briffe-pass"] || h["X-Briffe-Pass"]) {
+    const d = await BU.writeGuard(event, "pdf", event.httpMethod === "GET" ? "lecteur" : "editeur");
+    return d ? { statusCode: d.status, headers: cors(), body: JSON.stringify({ error: d.error }) } : null;
+  }
+  return requireAuth(event);
 }
 
 function blobUrl(key) {
@@ -97,7 +107,7 @@ async function blobList() {
 exports.handler = async function(event) {
   if (event.httpMethod === "OPTIONS") return { statusCode: 200, headers: cors(), body: "" };
 
-  const authErr = requireAuth(event);
+  const authErr = await requireAuthAny(event);
   if (authErr) return authErr;
 
   try {
@@ -152,6 +162,6 @@ function cors() {
   return {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization"
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-briffe-token, x-briffe-pass"
   };
 }

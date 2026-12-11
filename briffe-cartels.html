@@ -191,6 +191,7 @@ var P=[];          // produits de la réception courante (état d'édition)
 var EV=null;       // méta réception
 
 function esc(s){return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function btHdr(){ var h={'Content-Type':'application/json'}; return (window.BriffeAuth&&BriffeAuth.headers)?BriffeAuth.headers(h):h; }
 function getPass(){ try{return sessionStorage.getItem('bt_liens_pass')||'';}catch(e){return '';} }
 function setPass(p){ try{sessionStorage.setItem('bt_liens_pass',p);}catch(e){} }
 function setStatus(m,kind){ var el=document.getElementById('ib-status'); el.innerHTML=m||''; el.className='ib-status'+(kind?(' '+kind):''); }
@@ -373,11 +374,10 @@ function slugify(s){ return String(s).toLowerCase().normalize('NFD').replace(/[�
 /* ---------- Bibliothèque partagée ---------- */
 function entryOf(p){ return { name:p.name, allergens:(p.allergens||[]).map(a=>({id:null,name:a})) }; }
 async function libPost(body){
-  var pass=getPass();
-  if(!pass){ pass=prompt('Mot de passe Briffe pour enregistrer :','')||''; if(!pass) return null; setPass(pass); }
-  var r=await fetch(API_BASE+'/api/cartels-lib',{method:'POST',headers:{'Content-Type':'application/json','x-briffe-pass':pass},body:JSON.stringify(body)});
-  if(r.status===401){ setPass(''); throw new Error('Mot de passe refusé'); }
+  // enregistrement avec le compte connecté (droit « édition » sur Cartels), plus de mot de passe commun
+  var r=await fetch(API_BASE+'/api/cartels-lib',{method:'POST',headers:btHdr(),body:JSON.stringify(body)});
   var j=await r.json().catch(()=>null);
+  if(r.status===401||r.status===403) throw new Error((j&&j.error)||'Droits insuffisants ou session expirée');
   if(!r.ok||!j||!j.ok) throw new Error((j&&j.error)||('HTTP '+r.status));
   return j;
 }
