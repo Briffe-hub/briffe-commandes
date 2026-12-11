@@ -22,7 +22,7 @@
   var css = '#ba-ov{position:fixed;inset:0;z-index:9999;background:rgba(10,10,10,.96);display:flex;align-items:center;justify-content:center;padding:16px;font-family:"DM Mono",ui-monospace,Menlo,monospace}' +
     '#ba-box{width:min(400px,100%);background:#141414;border:1px solid #2a2a2a;border-radius:10px;padding:24px;color:#e8e8e0}' +
     '#ba-box h1{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#9a9a92;font-weight:500;margin:0 0 6px}' +
-    '#ba-box .br{font-size:18px;margin:0 0 16px}#ba-box .br b{color:#e8e8e0}#ba-box .br i{color:#b3242e;font-style:normal}' +
+    '#ba-box .br{font-size:15px;margin:0 0 16px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;color:#9a9a92}#ba-box .br b{color:#e8e8e0}#ba-box .br i{color:#b3242e;font-style:normal}' +
     '#ba-box input{width:100%;box-sizing:border-box;background:#0a0a0a;color:#e8e8e0;border:1px solid #2a2a2a;border-radius:4px;padding:10px 12px;font:inherit;font-size:13px;margin-bottom:10px}' +
     '#ba-box input:focus{outline:none;border-color:#f59e0b}' +
     '#ba-box button{width:100%;background:#b3242e;border:1px solid #b3242e;color:#fff;border-radius:4px;padding:10px;font:inherit;font-size:12px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}' +
@@ -32,7 +32,8 @@
     '#ba-chip a{color:#e8e8e0;cursor:pointer;text-decoration:underline}@media print{#ba-chip,#ba-ov{display:none!important}}';
   function el(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstChild; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function style() { if (!document.getElementById('ba-css')) { var st = document.createElement('style'); st.id = 'ba-css'; st.textContent = css; document.head.appendChild(st); } }
+  function style() { if (!document.getElementById('ba-css')) { var st = document.createElement('style'); st.id = 'ba-css'; st.textContent = css; document.head.appendChild(st);
+    if (!document.querySelector('link[href$="briffe-logo.css"]')) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/briffe-logo.css'; document.head.appendChild(l); } } }
   function mount() {
     style();
     var ov = document.getElementById('ba-ov'); if (ov) ov.remove();
@@ -41,7 +42,7 @@
   function unmount() { var ov = document.getElementById('ba-ov'); if (ov) ov.remove(); }
   function showLogin(msg) {
     var box = mount();
-    box.innerHTML = '<h1>Connexion</h1><div class="br"><b>briffe</b><i>tools</i>' + (BRIQUE ? ' · ' + esc(LABELS[BRIQUE] || BRIQUE) : '') + '</div>' +
+    box.innerHTML = '<h1>Connexion</h1><div class="br"><span class="bt-logo"><span class="b">briffe</span><span class="t">tools</span></span>' + (BRIQUE ? ' · ' + esc(LABELS[BRIQUE] || BRIQUE) : '') + '</div>' +
       '<input id="ba-l" placeholder="Identifiant" autocapitalize="none" autocomplete="username"><input id="ba-p" type="password" placeholder="Mot de passe" autocomplete="current-password">' +
       '<button id="ba-go">Se connecter</button><div class="err" id="ba-err">' + esc(msg || '') + '</div>';
     var go = function () {
@@ -64,7 +65,7 @@
   function saveTok(j) { try { localStorage.setItem('bt_prix_token', j.token); localStorage.setItem('bt_prix_exp', String(j.exp)); } catch (e) {} }
   function showChange(forced, msg) {
     var box = mount();
-    box.innerHTML = '<h1>' + (forced ? 'Nouveau mot de passe obligatoire' : 'Changer mon mot de passe') + '</h1><div class="br"><b>briffe</b><i>tools</i></div>' +
+    box.innerHTML = '<h1>' + (forced ? 'Nouveau mot de passe obligatoire' : 'Changer mon mot de passe') + '</h1><div class="br"><span class="bt-logo"><span class="b">briffe</span><span class="t">tools</span></span></div>' +
       (forced ? '<p>Bonjour ' + esc(A.me.name || A.me.login) + ', ton mot de passe a été fourni par un administrateur : choisis le tien pour continuer (8 caractères minimum).</p>' : '') +
       (LASTPW && forced ? '' : '<input id="ba-c" type="password" placeholder="Mot de passe actuel" autocomplete="current-password">') +
       '<input id="ba-n" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password"><input id="ba-n2" type="password" placeholder="Confirmer le nouveau mot de passe" autocomplete="new-password">' +

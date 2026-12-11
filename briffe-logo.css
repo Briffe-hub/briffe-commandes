@@ -1,0 +1,5 @@
+/* Logotype briffetools (police Buzz Black) : « briffe » plein + « tools » contour, rouge BRIFFE */
+@font-face{font-family:'Buzz Black';src:url('/buzz-black.otf') format('opentype');font-display:swap}
+.bt-logo{display:inline-flex;align-items:baseline;font-family:'Buzz Black',sans-serif;line-height:1;text-decoration:none;white-space:nowrap}
+.bt-logo .b{font-size:25px;color:#921B21}
+.bt-logo .t{font-size:25px;margin-left:.04em;color:transparent;-webkit-text-stroke:1.1px #921B21}
