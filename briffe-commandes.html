@@ -826,6 +826,41 @@ async function findBL(devNum, btn) {
   }
 }
 
+// Bon de préparation + BL fusionnés en un seul PDF, une seule impression
+async function driveBytes(id){
+  if (TOKEN_EXPIRY && Date.now() > TOKEN_EXPIRY) { try { await refreshToken(); } catch(e){} }
+  var r=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id)+"?alt=media",{headers:{"Authorization":"Bearer "+TOKEN},cache:"no-store"});
+  if(!r.ok) throw new Error("Drive HTTP "+r.status);
+  return new Uint8Array(await r.arrayBuffer());
+}
+async function blBytesFromGmail(devNum){
+  var data=await gFetch("https://gmail.googleapis.com/gmail/v1/users/"+GMAIL_USER+"/messages?q="+AO_FROM_Q+"+subject:"+devNum+"+has:attachment");
+  if(!data.messages||!data.messages.length) return null;
+  var msg=await gFetch("https://gmail.googleapis.com/gmail/v1/users/"+GMAIL_USER+"/messages/"+data.messages[0].id+"?format=full");
+  var parts=findPdfParts(msg.payload&&msg.payload.parts); if(!parts.length) return null;
+  var b64=await fetchAttachment(msg.id, parts[0].body.attachmentId);
+  return Uint8Array.from(atob(b64),function(c){return c.charCodeAt(0);});
+}
+async function printBonEtBl(btn){
+  var lbl=btn.innerHTML; btn.disabled=true; btn.textContent="Préparation...";
+  try{
+    var PL=window.PDFLib; if(!PL) throw new Error("librairie PDF indisponible");
+    var bon=await driveBytes(btn.dataset.bon);
+    var bl=btn.dataset.bl?await driveBytes(btn.dataset.bl):(btn.dataset.dev?await blBytesFromGmail(btn.dataset.dev):null);
+    if(!bl){ if(!confirm("BL introuvable pour ce bon. Imprimer le bon seul ?")){ btn.disabled=false; btn.innerHTML=lbl; return; } }
+    var out=await PL.PDFDocument.create();
+    var srcs=[bon].concat(bl?[bl]:[]);
+    for(var i=0;i<srcs.length;i++){
+      var d=await PL.PDFDocument.load(srcs[i],{ignoreEncryption:true});
+      (await out.copyPages(d,d.getPageIndices())).forEach(function(pg){ out.addPage(pg); });
+    }
+    var bytes=await out.save(), bin="";
+    for(var j=0;j<bytes.length;j+=0x8000) bin+=String.fromCharCode.apply(null,bytes.subarray(j,j+0x8000));
+    btn.textContent="Impression..."; autoPrint(btoa(bin));
+    setTimeout(function(){ btn.disabled=false; btn.innerHTML=lbl; },3000);
+  }catch(e){ console.error("printBonEtBl:",e); alert("Impression Bon + BL impossible : "+e.message); btn.disabled=false; btn.innerHTML=lbl; }
+}
+
 // Archive : ouvrir l'événement agenda correspondant à un DEV (hint {date,presta} pour cibler le bon parmi plusieurs)
 async function openAgendaForDev(dev, btn, hint){
   if(!TOKEN){ alert("Connecte-toi à Google (onglet Commandes) d'abord."); return; }
@@ -1165,6 +1200,7 @@ function renderHistoryRows(){
     g.bls.sort(function(a,b){return new Date(a.createdTime)-new Date(b.createdTime);});
     g.latest=g.versions[g.versions.length-1];
     g.bl=g.bls.length?g.bls[g.bls.length-1]:null;
+    g.tTrait=Math.max(new Date(g.latest.createdTime).getTime()||0, g.bl?(new Date(g.bl.createdTime).getTime()||0):0);
     bons.push(g);
   });
   var list=bons.filter(function(g){ return !nq || g.versions.concat(g.bls).some(function(v){return normalize(v.name).indexOf(nq)>=0;}); });
@@ -1172,28 +1208,40 @@ function renderHistoryRows(){
     if(sort==="presta-desc") return histParseDate(b.latest.name)-histParseDate(a.latest.name);
     if(sort==="presta-asc")  return histParseDate(a.latest.name)-histParseDate(b.latest.name);
     if(sort==="nom")         return normalize(a.base).localeCompare(normalize(b.base));
-    return new Date(b.latest.createdTime)-new Date(a.latest.createdTime);
+    return b.tTrait-a.tTrait;
   });
   var cnt=document.getElementById("hist-count"); if(cnt) cnt.textContent=list.length+" bon(s)";
   if(!HISTORY_FILES.length){ rowsEl.innerHTML='<div class="empty">Aucune commande traitee trouvee dans Drive.</div>'; return; }
   if(!list.length){ rowsEl.innerHTML='<div class="empty">Aucun résultat.</div>'; return; }
-  var html="";
+  var html="", lastDay=null, byTrait=(sort==="trait-desc");
+  var dayKey=function(t){ var d=new Date(t); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
+  var todayK=dayKey(Date.now()), hierK=dayKey(Date.now()-864e5);
+  var dayCount={}; list.forEach(function(g){ var k=dayKey(g.tTrait); dayCount[k]=(dayCount[k]||0)+1; });
   list.forEach(function(g){
     var dev=g.dev||"", nver=g.versions.length;
+    var tk=dayKey(g.tTrait), isToday=(tk===todayK);
+    if(byTrait && tk!==lastDay){
+      lastDay=tk;
+      var dl=(tk===todayK)?"Aujourd'hui":(tk===hierK)?"Hier":new Date(g.tTrait).toLocaleDateString("fr-FR",{weekday:"long",day:"2-digit",month:"long",year:"numeric"});
+      html+='<div style="display:flex;align-items:center;gap:10px;margin:'+(html?'22px':'4px')+' 0 10px"><span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:'+(isToday?'#22c55e':'#8a8a82')+'">Traités '+(tk===todayK||tk===hierK?dl.toLowerCase():'le '+dl)+'</span><span style="font-size:11px;color:#555">'+dayCount[tk]+' bon(s)</span><span style="flex:1;height:1px;background:'+(isToday?'#22c55e44':'#1e1e1e')+'"></span></div>';
+    }
+    var tLbl=new Date(g.tTrait).toLocaleString("fr-FR",isToday?{hour:"2-digit",minute:"2-digit"}:{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
     var idxLabel = dev || "—";   // le n° vient du fichier BL, on l'affiche tel quel (aucun index inventé)
     var titre = g.presta || fileLabel(g.latest.name);
     var da=(g.date?(' · '+g.date):'');
-    html+='<div style="border:1px solid #1e1e1e;border-radius:10px;margin-bottom:10px;background:#141414;overflow:hidden">';
+    html+='<div style="border:1px solid '+(isToday?'#22c55e66':'#1e1e1e')+';border-radius:10px;margin-bottom:10px;background:#141414;overflow:hidden">';
     // En-tête : n° indexé + prestation/date + pastille modifs
     html+='<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #1e1e1e;flex-wrap:wrap">'
       +'<span style="font-family:monospace;font-size:13px;font-weight:700;color:#b3242e;min-width:104px">'+esc(idxLabel)+'</span>'
       +'<span style="flex:1;min-width:150px;font-size:12px;color:#e8e8e0">'+esc(titre)+'<span style="color:#5a5a56">'+esc(da)+'</span></span>'
+      +'<span style="font-size:11px;color:'+(isToday?'#22c55e':'#5a5a56')+'" title="Date de traitement">traité '+(isToday?'à ':'le ')+esc(tLbl)+'</span>'
       +(nver>1?'<span class="pill" style="border:1px solid #f59e0b44;background:#f59e0b11;color:#f59e0b"><span class="dot" style="background:#f59e0b"></span>'+(nver-1)+' modif'+((nver-1)>1?'s':'')+'</span>':'')
       +'</div>';
     // Barre d'actions du bon (BL direct depuis Drive, agenda/étiquettes ciblés par date)
     html+='<div style="display:flex;gap:6px;flex-wrap:wrap;padding:9px 12px;border-bottom:'+(nver>1?'1px solid #161616':'none')+'">'
       +'<a href="'+esc(g.latest.webViewLink)+'" target="_blank" class="btn" style="text-decoration:none;border-color:#921821">&#128196; Bon</a>'
       +(g.bl?('<a href="'+esc(g.bl.webViewLink)+'" target="_blank" class="btn" style="text-decoration:none">&#128248; BL</a>'):(dev?'<button class="btn" data-dev="'+esc(dev)+'" onclick="findBL(this.dataset.dev,this)">&#128248; BL</button>':''))
+      +'<button class="btn" style="border-color:#921821" data-bon="'+esc(g.latest.id)+'" data-bl="'+esc(g.bl?g.bl.id:'')+'" data-dev="'+esc(dev)+'" onclick="printBonEtBl(this)" title="Bon de préparation puis BL, en une seule impression">&#128424; Bon + BL</button>'
       +(dev?'<button class="btn" data-dev="'+esc(dev)+'" data-date="'+esc(g.date)+'" data-presta="'+esc(g.presta)+'" onclick="openAgendaForBon(this)">&#128197; Agenda</button>':'')
       +(dev?'<button class="btn" data-dev="'+esc(dev)+'" data-date="'+esc(g.date)+'" data-presta="'+esc(g.presta)+'" onclick="labelsForBon(this)">&#127991;&#65039; Étiquettes</button>':'')
       +'</div>';
